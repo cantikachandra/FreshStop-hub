@@ -1,0 +1,79 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-fresh-white: #F8FAFC;
+  --color-fresh-navy: #0F294A;
+  --color-fresh-navy-deep: #08182E;
+  --color-fresh-cyan: #38BDF8;
+  --color-fresh-cyan-dark: #0284C7;
+}
+
+:root {
+  color-scheme: light;
+  --surface-panel: rgba(248, 250, 252, 0.92);
+  --surface-border: rgba(15, 41, 74, 0.12);
+  --surface-shadow: 0 20px 50px -18px rgba(15, 41, 74, 0.22);
+}
+
+.dark {
+  color-scheme: dark;
+  --surface-panel: rgba(11, 28, 52, 0.92);
+  --surface-border: rgba(56, 189, 248, 0.22);
+  --surface-shadow: 0 24px 60px -16px rgba(2, 12, 28, 0.65);
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp glass-inspired surface without expensive WebGL backdrop-blur stalls */
+.hud-glass {
+  background: var(--surface-panel);
+  border: 1px solid var(--surface-border);
+  box-shadow: var(--surface-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.dark .hud-glass {
+  box-shadow: var(--surface-shadow), inset 0 1px 0 rgba(186, 230, 253, 0.12);
+}
+
+/* Subtle custom scrollbars for drawers and logs */
+.fresh-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.fresh-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.fresh-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 41, 74, 0.22);
+  border-radius: 9999px;
+}
+
+.dark .fresh-scroll::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

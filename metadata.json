@@ -1,0 +1,6 @@
+{
+  "name": "FreshHub",
+  "description": "Refresh. Recharge. Go! — Lari dulu, ngantor tetap segar. Layanan 24 jam berbasis AI dengan Smart Shower, Smart Locker, dan Brew Bar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
