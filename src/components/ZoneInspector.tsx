@@ -1,13 +1,17 @@
 import { motion } from 'framer-motion';
 import {
+  Armchair,
+  CalendarClock,
   CheckCircle2,
   Clock,
-  Coffee,
   Droplets,
+  Flame,
   Lock,
   Navigation,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { elapsedMinutesSince, statusLabelId } from '../lib/format.ts';
@@ -51,13 +55,16 @@ export function ZoneInspector({
       <ShieldAlert className="h-4 w-4 text-red-600 dark:text-red-400" />
     );
 
+  const isBookingZone =
+    zone.kind === 'shower' || zone.kind === 'locker' || zone.kind === 'vending';
+
   return (
     <motion.aside
       initial={{ opacity: 0, x: 28 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 28 }}
       transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-      className="hud-glass fixed right-4 top-20 z-30 w-[min(340px,calc(100vw-2rem))] rounded-2xl p-5 text-[#0F294A] dark:text-slate-100"
+      className="hud-glass fresh-scroll fixed right-4 top-20 z-30 max-h-[calc(100vh-7rem)] w-[min(350px,calc(100vw-2rem))] overflow-y-auto rounded-2xl p-5 text-[#0F294A] dark:text-slate-100"
       aria-label={`Detail ${zone.name}`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -90,19 +97,47 @@ export function ZoneInspector({
         {zone.description}
       </p>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+      <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
         {zone.kind === 'shower' && (
           <>
             <div className="rounded-xl bg-slate-100/90 p-2.5 dark:bg-slate-800/70">
               <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                <Droplets className="h-3.5 w-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
-                Suhu Air
+                <Flame className="h-3.5 w-3.5 text-amber-500" />
+                Water Heater
               </span>
               <p className="font-mono-num mt-1 text-sm font-semibold">{zone.temperatureC ?? 39}°C</p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                {zone.waterHeaterModel ?? 'Digital 50L'}
+              </p>
             </div>
             <div className="rounded-xl bg-slate-100/90 p-2.5 dark:bg-slate-800/70">
-              <span className="text-slate-500 dark:text-slate-400">Tekanan</span>
-              <p className="mt-1 text-sm font-semibold">{zone.waterPressure ?? 'Optimal'}</p>
+              <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                <CalendarClock className="h-3.5 w-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
+                Sistem Kuota
+              </span>
+              <p className="mt-1 text-xs font-semibold">
+                {zone.bookingMode === 'advance' ? 'Booking Jauh Hari' : 'Walk-In Di Tempat'}
+              </p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                Sayap {zone.gender === 'female' ? 'Wanita' : 'Pria'}
+              </p>
+            </div>
+            <div className="col-span-2 rounded-xl bg-emerald-50/85 p-2.5 dark:bg-emerald-950/35">
+              <span className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                <Droplets className="h-3.5 w-3.5" />
+                Gratis Termasuk:
+              </span>
+              <p className="mt-0.5 text-[11px] text-emerald-800 dark:text-emerald-200">
+                {(zone.freeAmenities ?? ['Sabun & Sampo Organik (Gratis)']).join(' · ')}
+              </p>
+            </div>
+            <div className="col-span-2 rounded-xl bg-slate-100/90 p-2.5 dark:bg-slate-800/70">
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                Add-on Berbayar:
+              </span>
+              <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                {(zone.paidAmenities ?? ['Handuk Rp10rb', 'Hairdryer Rp8rb', 'Odol & Sikat Gigi Rp7rb', 'Sandal/Sepatu Rp15rb']).join(' · ')}
+              </p>
             </div>
           </>
         )}
@@ -119,14 +154,43 @@ export function ZoneInspector({
           </div>
         )}
 
-        {zone.kind === 'brewbar' && (
-          <div className="col-span-2 flex items-center justify-between rounded-xl bg-slate-100/90 p-3 dark:bg-slate-800/70">
-            <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-              <Coffee className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
-              Antrean Racikan
+        {zone.kind === 'vending' && (
+          <div className="col-span-2 rounded-xl bg-slate-100/90 p-3 dark:bg-slate-800/70">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+                <ShoppingBag className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                Mesin Otomatis &amp; Instan
+              </span>
+              <span className="font-mono-num text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                ±{zone.drinkPrepMinutes ?? 1} mnt
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+              {(zone.paidAmenities ?? []).join(' · ')}
+            </p>
+          </div>
+        )}
+
+        {zone.kind === 'prayer' && (
+          <div className="col-span-2 flex items-center justify-between rounded-xl bg-teal-50/90 p-3 text-teal-900 dark:bg-teal-950/45 dark:text-teal-200">
+            <span className="flex items-center gap-1.5 font-semibold">
+              <Sparkles className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+              Kapasitas Musholla
             </span>
             <span className="font-mono-num text-sm font-bold">
-              {zone.queueCount ?? 0} pesanan · ±{zone.drinkPrepMinutes ?? 3} mnt
+              {zone.prayerCapacity ?? 6} jamaah · Wudhu
+            </span>
+          </div>
+        )}
+
+        {zone.kind === 'waiting' && (
+          <div className="col-span-2 flex items-center justify-between rounded-xl bg-slate-100/90 p-3 dark:bg-slate-800/70">
+            <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+              <Armchair className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+              Kursi Tunggu Ergonomis
+            </span>
+            <span className="font-mono-num text-sm font-bold">
+              {zone.waitingSeats ?? 12} kursi
             </span>
           </div>
         )}
@@ -147,28 +211,36 @@ export function ZoneInspector({
 
       {zone.otwActive && (
         <div className="mt-3 rounded-xl bg-sky-50 px-3 py-2 text-xs font-medium text-[#0284C7] dark:bg-sky-950/50 dark:text-[#7dd3fc]">
-          Sinkron kedatangan aktif (ETA {zone.otwEtaMinutes ?? 8} menit). Bilik &amp; minuman disiapkan.
+          Sinkron kedatangan aktif (ETA {zone.otwEtaMinutes ?? 8} menit). Water heater disiapkan 39°C.
         </div>
       )}
 
       <div className="mt-4 flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={() => onBookZone(zone)}
-          className="w-full rounded-xl bg-[#0F294A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173a66] dark:bg-[#38BDF8] dark:text-[#08182E] dark:hover:bg-[#7dd3fc]"
-        >
-          Booking Sekarang
-        </button>
+        {isBookingZone && (
+          <button
+            type="button"
+            onClick={() => onBookZone(zone)}
+            className="w-full rounded-xl bg-[#0F294A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173a66] dark:bg-[#38BDF8] dark:text-[#08182E] dark:hover:bg-[#7dd3fc]"
+          >
+            {zone.kind === 'shower' && zone.bookingMode === 'advance'
+              ? 'Booking Jauh Hari (Pilih Tanggal)'
+              : zone.kind === 'vending'
+                ? 'Pesan Item Vending Instan'
+                : 'Booking Sekarang'}
+          </button>
+        )}
 
-        <button
-          type="button"
-          disabled={otwLoading}
-          onClick={() => onTriggerOtw(zone.id)}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#0284C7]/35 bg-sky-50/90 px-4 py-2.5 text-sm font-semibold text-[#0F294A] transition hover:bg-sky-100 disabled:opacity-60 dark:border-[#38BDF8]/40 dark:bg-sky-950/40 dark:text-[#BAE6FD] dark:hover:bg-sky-900/50"
-        >
-          <Navigation className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
-          {otwLoading ? 'Menyinkronkan...' : 'Saya OTW (Sinkron Kedatangan)'}
-        </button>
+        {zone.kind === 'shower' && (
+          <button
+            type="button"
+            disabled={otwLoading}
+            onClick={() => onTriggerOtw(zone.id)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#0284C7]/35 bg-sky-50/90 px-4 py-2.5 text-sm font-semibold text-[#0F294A] transition hover:bg-sky-100 disabled:opacity-60 dark:border-[#38BDF8]/40 dark:bg-sky-950/40 dark:text-[#BAE6FD] dark:hover:bg-sky-900/50"
+          >
+            <Navigation className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+            {otwLoading ? 'Menyinkronkan...' : 'Saya OTW (Sinkron Kedatangan)'}
+          </button>
+        )}
 
         {isAdmin && zone.kind === 'shower' && zone.status === 'cleaning' && (
           <button

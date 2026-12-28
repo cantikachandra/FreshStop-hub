@@ -1,8 +1,12 @@
 export type UserRole = 'customer' | 'admin';
 
-export type ZoneKind = 'shower' | 'locker' | 'brewbar' | 'lounge';
+export type ZoneKind = 'shower' | 'locker' | 'vending' | 'prayer' | 'waiting';
 
 export type BoothStatus = 'available' | 'cleaning' | 'occupied';
+
+export type ShowerGender = 'female' | 'male';
+
+export type BookingMode = 'advance' | 'walkin';
 
 export type AgentName =
   | 'Orkestrator'
@@ -32,13 +36,18 @@ export interface HubZone {
   name: string;
   shortLabel: string;
   kind: ZoneKind;
+  gender?: ShowerGender;
+  bookingMode?: BookingMode;
   status: BoothStatus;
   waitMinutes: number;
   capacityLabel: string;
   description: string;
   temperatureC?: number;
+  waterHeaterModel?: string;
   waterPressure?: string;
   privacyNote?: string;
+  freeAmenities?: string[];
+  paidAmenities?: string[];
   currentBookingId?: string | null;
   currentUserName?: string | null;
   cleaningStartedAt?: string | null;
@@ -51,17 +60,32 @@ export interface HubZone {
   lockerTotal?: number;
   queueCount?: number;
   drinkPrepMinutes?: number;
+  prayerCapacity?: number;
+  waitingSeats?: number;
 }
 
 export interface ServiceCatalogItem {
   id: string;
   name: string;
-  category: 'shower' | 'addon' | 'bundle' | 'membership' | 'brew' | 'care';
+  category: 'shower' | 'addon' | 'bundle' | 'membership' | 'vending' | 'care';
   price: number;
   unitLabel: string;
   description: string;
   includes: string[];
-  eligibleForDiscount: boolean;
+  eligibleForDynamicPricing: boolean;
+  isPaidAddon?: boolean;
+}
+
+export interface DemandPricingSnapshot {
+  crowdPercent: number;
+  tier: 'sepi' | 'normal' | 'ramai' | 'puncak';
+  tierLabel: string;
+  adjustmentPercent: number; // negative = cheaper, positive = surge more expensive
+  multiplier: number;
+  effectiveShowerPrice: number;
+  baseShowerPrice: number;
+  formulaNote: string;
+  activeDateBookings: number;
 }
 
 export interface BookingRecord {
@@ -73,12 +97,18 @@ export interface BookingRecord {
   zoneName: string;
   serviceId: string;
   serviceName: string;
+  bookingMode: BookingMode;
+  gender?: ShowerGender;
+  bookingDate: string; // YYYY-MM-DD
+  bookingTimeSlot: string; // HH:mm or 'Sekarang (Walk-in)'
   addons: string[];
-  drinkChoice?: string;
+  instantItemChoice?: string;
   scheduledAt: string;
   arrivalDeadlineAt: string;
   status: 'confirmed' | 'otw' | 'in_progress' | 'completed' | 'cancelled';
   basePrice: number;
+  dynamicAdjustmentPercent: number;
+  dynamicAdjustmentAmount: number;
   discountPercent: number;
   discountAmount: number;
   finalPrice: number;
@@ -94,7 +124,7 @@ export interface BookingRecord {
 export interface InventoryItem {
   id: string;
   name: string;
-  category: 'amenity' | 'brewbar' | 'care';
+  category: 'amenity' | 'vending' | 'care';
   stock: number;
   minThreshold: number;
   maxCapacity: number;
@@ -181,6 +211,7 @@ export interface HubStateSnapshot {
   restockDrafts: RestockDraft[];
   pricingProposals: DynamicPricingProposal[];
   activeDiscount: DynamicPricingProposal | null;
+  demandPricing: DemandPricingSnapshot;
   tickets: EscalationTicket[];
   aiLogs: AiOrchestratorLog[];
   bookings: BookingRecord[];
@@ -190,6 +221,10 @@ export interface HubStateSnapshot {
     showersAvailable: number;
     showersCleaning: number;
     showersOccupied: number;
+    advanceBoothsTotal: number;
+    walkinBoothsTotal: number;
+    femaleAvailable: number;
+    maleAvailable: number;
     predictedWaitMinutes: number;
     noShowRiskPercent: number;
     pendingApprovals: number;

@@ -1,21 +1,35 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, CheckCircle2, QrCode, ShieldCheck, X } from 'lucide-react';
+import {
+  Calendar,
+  Check,
+  CheckCircle2,
+  Droplets,
+  QrCode,
+  ShieldCheck,
+  TrendingDown,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import { api } from '../lib/api.ts';
 import { formatRupiah } from '../lib/format.ts';
 import type {
+  BookingMode,
   BookingRecord,
+  DemandPricingSnapshot,
   DynamicPricingProposal,
   HubStateSnapshot,
   HubZone,
   PublicUser,
   ServiceCatalogItem,
+  ShowerGender,
 } from '../types.ts';
 
 interface BookingModalProps {
   services: ServiceCatalogItem[];
   zones: HubZone[];
   activeDiscount: DynamicPricingProposal | null;
+  demandPricing: DemandPricingSnapshot;
   user: PublicUser | null;
   initialZone?: HubZone | null;
   onClose: () => void;
@@ -23,17 +37,26 @@ interface BookingModalProps {
   onBookingSuccess: (booking: BookingRecord, user: PublicUser, state: HubStateSnapshot) => void;
 }
 
-const DRINK_OPTIONS = [
-  'Es Kopi Susu Gula Aren',
-  'Iced Americano',
-  'Matcha Latte',
-  'Cold Brew Citrus',
+const INSTANT_OPTIONS = [
+  'Kopi Instan Aren Panas',
+  'Es Kopi Instan Kaleng',
+  'Cup Noodle Pedas',
+  'Minuman Elektrolit Dingin',
+  'Teh Melati Botol',
 ];
+
+const TIME_SLOTS = ['06:00', '07:00', '08:00', '10:00', '12:00', '15:00', '17:00', '19:00', '21:00'];
+
+function getDefaultDateString(offsetDays = 1): string {
+  const d = new Date(Date.now() + offsetDays * 86400000 + 7 * 3600000);
+  return d.toISOString().slice(0, 10);
+}
 
 export function BookingModal({
   services,
   zones,
   activeDiscount,
+  demandPricing,
   user,
   initialZone,
   onClose,
@@ -41,20 +64,30 @@ export function BookingModal({
   onBookingSuccess,
 }: BookingModalProps) {
   const defaultServiceId =
-    initialZone?.kind === 'brewbar'
-      ? 'brew-bar-item'
+    initialZone?.kind === 'vending'
+      ? 'vending-instant'
       : initialZone?.kind === 'locker'
         ? 'addon-locker'
-        : 'bundle-fresh-brew';
+        : 'bundle-fresh-go';
+
+  const defaultMode: BookingMode =
+    initialZone?.kind === 'shower' && initialZone.bookingMode === 'advance' ? 'advance' : 'walkin';
+
+  const defaultGender: ShowerGender =
+    initialZone?.kind === 'shower' && initialZone.gender ? initialZone.gender : 'male';
 
   const [selectedServiceId, setSelectedServiceId] = useState(defaultServiceId);
+  const [bookingMode, setBookingMode] = useState<BookingMode>(defaultMode);
+  const [gender, setGender] = useState<ShowerGender>(defaultGender);
+  const [bookingDate, setBookingDate] = useState<string>(getDefaultDateString(1));
+  const [bookingTimeSlot, setBookingTimeSlot] = useState<string>('08:00');
+  const [previewDemand, setPreviewDemand] = useState<DemandPricingSnapshot>(demandPricing);
+
   const [selectedZoneId, setSelectedZoneId] = useState<string>(
-    initialZone?.kind === 'shower' && initialZone.status === 'available'
-      ? initialZone.id
-      : (zones.find((z) => z.kind === 'shower' && z.status === 'available')?.id ?? 'bilik-1'),
+    initialZone?.kind === 'shower' ? initialZone.id : '',
   );
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
-  const [drinkChoice, setDrinkChoice] = useState(DRINK_OPTIONS[0]);
+  const [instantItemChoice, setInstantItemChoice] = useState(INSTANT_OPTIONS[0]);
   const [paymentMethod, setPaymentMethod] = useState<'qris' | 'freshpass' | 'wallet'>('qris');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,46 +98,117 @@ export function BookingModal({
     [services, selectedServiceId],
   );
 
-  const addonCatalog = useMemo(
-    () => services.filter((s) => s.id === 'addon-towel' || s.id === 'addon-locker' || s.id === 'shoe-care'),
+  const isShowerBooking =
+    selectedService.category === 'shower' || selectedService.category === 'bundle';
+
+  // Sync dynamic crowd pricing when user picks a future booking date
+  useEffect(() => {
+    let active = true;
+    const targetDate = bookingMode === 'advance' ? bookingDate : getDefaultDateString(0);
+    api
+      .getPricingPreview(targetDate)
+      .then((res) => {
+        if (active) setPreviewDemand(res.demandPricing);
+      })
+      .catch(() => {
+        if (active) setPreviewDemand(demandPricing);
+      });
+    return () => {
+      active = false;
+    };
+  }, [bookingDate, bookingMode, demandPricing]);
+
+  // All 5 paid add-ons matching user spec (soap & shampoo stay FREE!)
+  const paidAddonCatalog = useMemo(
+    () =>
+      services.filter(
+        (s) =>
+          s.id === 'addon-towel' ||
+          s.id === 'addon-hairdryer' ||
+          s.id === 'addon-oral-care' ||
+          s.id === 'shoe-care' ||
+          s.id === 'addon-locker',
+      ),
     [services],
   );
 
-  const availableShowers = useMemo(
-    () => zones.filter((z) => z.kind === 'shower'),
-    [zones],
+  // Strictly enforce 50/50 split & gender wing filter
+  const filteredShowers = useMemo(
+    () =>
+      zones.filter(
+        (z) => z.kind === 'shower' && z.gender === gender && z.bookingMode === bookingMode,
+      ),
+    [zones, gender, bookingMode],
   );
 
+  // Ensure selectedZoneId always matches current gender & mode cleanly
+  useEffect(() => {
+    if (!isShowerBooking) return;
+    const stillValid = filteredShowers.some(
+      (z) => z.id === selectedZoneId && (bookingMode === 'advance' || z.status === 'available'),
+    );
+    if (!stillValid) {
+      const firstMatch =
+        filteredShowers.find((z) => bookingMode === 'advance' || z.status === 'available') ??
+        filteredShowers[0];
+      if (firstMatch) setSelectedZoneId(firstMatch.id);
+    }
+  }, [filteredShowers, bookingMode, isShowerBooking, selectedZoneId]);
+
+  const addonTotal = useMemo(() => {
+    if (selectedService.category === 'membership') return 0;
+    return selectedAddons
+      .filter((id) => id !== selectedService.id)
+      .filter((id) => !(selectedService.category === 'bundle' && (id === 'addon-towel' || id === 'addon-locker')))
+      .reduce((sum, id) => sum + (services.find((s) => s.id === id)?.price ?? 0), 0);
+  }, [selectedAddons, selectedService, services]);
+
   const pricing = useMemo(() => {
-    const addonTotal =
-      selectedService.category === 'bundle' || selectedService.category === 'membership'
-        ? 0
-        : selectedAddons.reduce((sum, id) => sum + (services.find((s) => s.id === id)?.price ?? 0), 0);
     const base = selectedService.price + addonTotal;
+    const rawDynPct = selectedService.eligibleForDynamicPricing
+      ? previewDemand.adjustmentPercent
+      : 0;
+    // Member FreshPass surge immunity: never pays extra during crowded peak!
+    const dynPct = user?.freshPassActive && rawDynPct > 0 ? 0 : rawDynPct;
+    const dynAmt = Math.round(((selectedService.price * dynPct) / 100) / 500) * 500;
+
     const discPct =
-      activeDiscount && selectedService.eligibleForDiscount ? activeDiscount.discountPercent : 0;
+      activeDiscount && selectedService.eligibleForDynamicPricing
+        ? activeDiscount.discountPercent
+        : 0;
     const discAmt = Math.round((selectedService.price * discPct) / 100);
-    const cashTotal = Math.max(0, base - discAmt);
-    const total = paymentMethod === 'freshpass' ? 0 : cashTotal;
-    return { base, discPct, discAmt, cashTotal, total };
-  }, [selectedService, selectedAddons, activeDiscount, paymentMethod, services]);
+    const cashTotal = Math.max(0, base + dynAmt - discAmt);
+    const total = paymentMethod === 'freshpass' ? addonTotal : cashTotal;
+    return {
+      base,
+      addonTotal,
+      rawDynPct,
+      dynPct,
+      dynAmt,
+      discPct,
+      discAmt,
+      cashTotal,
+      total,
+      protectedByMember: Boolean(user?.freshPassActive && rawDynPct > 0),
+    };
+  }, [selectedService, addonTotal, previewDemand, activeDiscount, paymentMethod, user]);
 
   const canUseFreshPass = Boolean(
-    user?.freshPassActive &&
-      user.freshPassQuotaRemaining > 0 &&
-      (selectedService.category === 'shower' || selectedService.category === 'bundle'),
+    user?.freshPassActive && user.freshPassQuotaRemaining > 0 && isShowerBooking,
   );
 
   const canUseWallet = Boolean(user && user.walletBalance >= pricing.cashTotal);
 
-  const resolvedZoneId =
-    selectedService.category === 'shower' || selectedService.category === 'bundle'
-      ? availableShowers.find((z) => z.id === selectedZoneId && z.status === 'available')?.id ??
-        availableShowers.find((z) => z.status === 'available')?.id ??
-        selectedZoneId
-      : selectedService.category === 'brew'
-        ? 'brew-bar'
-        : 'smart-locker';
+  useEffect(() => {
+    if (paymentMethod === 'freshpass' && !canUseFreshPass) setPaymentMethod('qris');
+    if (paymentMethod === 'wallet' && !canUseWallet) setPaymentMethod('qris');
+  }, [canUseFreshPass, canUseWallet, paymentMethod]);
+
+  const resolvedZoneId = isShowerBooking
+    ? selectedZoneId || filteredShowers[0]?.id
+    : selectedService.category === 'vending'
+      ? 'vending-station'
+      : 'smart-locker';
 
   const toggleAddon = (id: string) => {
     setSelectedAddons((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -117,6 +221,20 @@ export function BookingModal({
     }
     setError(null);
     setSubmitting(true);
+
+    const activeAddons =
+      selectedService.category === 'membership'
+        ? []
+        : selectedAddons
+            .filter((id) => id !== selectedService.id)
+            .filter(
+              (id) =>
+                !(
+                  selectedService.category === 'bundle' &&
+                  (id === 'addon-towel' || id === 'addon-locker')
+                ),
+            );
+
     const effectivePayment: 'qris' | 'freshpass' | 'wallet' =
       paymentMethod === 'freshpass' && !canUseFreshPass
         ? 'qris'
@@ -128,13 +246,14 @@ export function BookingModal({
       const res = await api.createBooking({
         serviceId: selectedService.id,
         zoneId: resolvedZoneId,
-        addons:
-          selectedService.category === 'bundle' || selectedService.category === 'membership'
-            ? []
-            : selectedAddons,
-        drinkChoice:
-          selectedService.category === 'bundle' || selectedService.category === 'brew'
-            ? drinkChoice
+        bookingMode: isShowerBooking ? bookingMode : 'walkin',
+        gender: isShowerBooking ? gender : undefined,
+        bookingDate: bookingMode === 'advance' ? bookingDate : undefined,
+        bookingTimeSlot: bookingMode === 'advance' ? bookingTimeSlot : undefined,
+        addons: activeAddons,
+        instantItemChoice:
+          selectedService.category === 'bundle' || selectedService.category === 'vending'
+            ? instantItemChoice
             : undefined,
         paymentMethod: effectivePayment,
       });
@@ -160,18 +279,18 @@ export function BookingModal({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.98 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="hud-glass fresh-scroll max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl p-6 text-[#0F294A] dark:text-slate-100"
+        className="hud-glass fresh-scroll max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl p-6 text-[#0F294A] dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             <h2 className="text-2xl font-bold tracking-tight">
               {receipt ? 'Booking & Akses QR Berhasil' : 'Layanan & Booking QRIS FreshHub'}
             </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               {receipt
-                ? 'Tunjukkan kode QR dinamis ini pada pemindai bilik, Smart Locker, atau Brew Bar.'
-                : 'Harga resmi layanan 24 jam FreshHub dengan Jaminan Siap Saat Tiba.'}
+                ? 'Tunjukkan kode QR dinamis ini pada pintu solid bilik, Smart Locker, atau Vending Machine.'
+                : 'Sabun & sampo organik GRATIS · 50% bilik booking jauh hari (pilih tanggal) · 50% walk-in.'}
             </p>
           </div>
           <button
@@ -196,7 +315,9 @@ export function BookingModal({
                 {receipt.code}
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Simulasi pembayaran QRIS terverifikasi otomatis · Kode akses dinamis aktif
+                {receipt.bookingMode === 'advance'
+                  ? `Reservasi ${receipt.bookingDate} · Jam ${receipt.bookingTimeSlot}`
+                  : 'Walk-in Sekarang (Akses Langsung)'}
               </p>
             </div>
             <div className="flex flex-col justify-between space-y-4">
@@ -214,20 +335,30 @@ export function BookingModal({
                     <span className="text-slate-500 dark:text-slate-400">Lokasi / Bilik</span>
                     <span className="font-semibold">{receipt.zoneName}</span>
                   </div>
-                  {receipt.drinkChoice && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500 dark:text-slate-400">Tanggal &amp; Jam</span>
+                    <span className="font-mono-num font-semibold">
+                      {receipt.bookingDate} · {receipt.bookingTimeSlot}
+                    </span>
+                  </div>
+                  {receipt.instantItemChoice && (
                     <div className="flex justify-between">
-                      <span className="text-slate-500 dark:text-slate-400">Minuman</span>
-                      <span className="font-semibold">{receipt.drinkChoice}</span>
+                      <span className="text-slate-500 dark:text-slate-400">Vending Instan</span>
+                      <span className="font-semibold">{receipt.instantItemChoice}</span>
                     </div>
                   )}
-                  <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">Metode Bayar</span>
-                    <span className="font-semibold uppercase">{receipt.paymentMethod}</span>
-                  </div>
+                  {receipt.addons.length > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 dark:text-slate-400">Add-on</span>
+                      <span className="text-right font-semibold">{receipt.addons.join(', ')}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between pt-1 text-base font-bold">
                     <span>Total Dibayar</span>
                     <span className="font-mono-num text-[#0284C7] dark:text-[#38BDF8]">
-                      {receipt.paidWithFreshPass ? 'Kuota FreshPass' : formatRupiah(receipt.finalPrice)}
+                      {receipt.paidWithFreshPass && receipt.finalPrice === 0
+                        ? 'Kuota FreshPass'
+                        : formatRupiah(receipt.finalPrice)}
                     </span>
                   </div>
                 </div>
@@ -245,13 +376,48 @@ export function BookingModal({
             </div>
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-            {/* Left: Service Catalog */}
+          <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
+            {/* Left: Algorithm Banner + Service Catalog */}
             <div className="space-y-3">
+              {/* Algorithmic Crowd Pricing Banner */}
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+                  previewDemand.adjustmentPercent < 0
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                    : previewDemand.adjustmentPercent > 0
+                      ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200'
+                      : 'border-sky-200 bg-sky-50 text-[#0F294A] dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-100'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {previewDemand.adjustmentPercent < 0 ? (
+                    <TrendingDown className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <TrendingUp className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  )}
+                  <div>
+                    <p className="font-bold">
+                      Algoritma Harga Dinamis: Keramaian {previewDemand.crowdPercent}% ({previewDemand.tierLabel})
+                    </p>
+                    <p className="text-[11px] opacity-85">{previewDemand.formulaNote}</p>
+                  </div>
+                </div>
+                <span className="font-mono-num text-sm font-bold">
+                  {previewDemand.adjustmentPercent > 0
+                    ? `+${previewDemand.adjustmentPercent}%`
+                    : `${previewDemand.adjustmentPercent}%`}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 rounded-lg bg-emerald-50/80 px-3 py-1.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <Droplets className="h-3.5 w-3.5 shrink-0" />
+                Sabun &amp; sampo organik <strong>GRATIS</strong>. Handuk, hairdryer, odol &amp; sikat gigi, serta sandal/sepatu <strong>berbayar</strong>.
+              </div>
+
               {activeDiscount && (
-                <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-medium text-[#0F294A] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-100">
-                  Promo aktif: <strong>{activeDiscount.title}</strong> ({activeDiscount.timeWindow}) — diskon otomatis{' '}
-                  <strong className="font-mono-num">{activeDiscount.discountPercent}%</strong> untuk layanan terpilih.
+                <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-medium text-[#0F294A] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-100">
+                  Promo tambahan aktif: <strong>{activeDiscount.title}</strong> ({activeDiscount.timeWindow}) — diskon{' '}
+                  <strong className="font-mono-num">{activeDiscount.discountPercent}%</strong>.
                 </div>
               )}
 
@@ -265,14 +431,8 @@ export function BookingModal({
                       onClick={() => {
                         setSelectedServiceId(item.id);
                         setError(null);
-                        if (paymentMethod === 'freshpass' && item.category !== 'shower' && item.category !== 'bundle') {
-                          setPaymentMethod('qris');
-                        }
-                        if (paymentMethod === 'wallet' && (!user || user.walletBalance < item.price)) {
-                          setPaymentMethod('qris');
-                        }
                       }}
-                      className={`flex flex-col rounded-xl border p-3.5 text-left transition ${
+                      className={`flex flex-col rounded-xl border p-3 text-left transition ${
                         active
                           ? 'border-[#0284C7] bg-sky-50/90 shadow-sm dark:border-[#38BDF8] dark:bg-sky-950/50'
                           : 'border-slate-200 bg-white/80 hover:border-slate-300 dark:border-slate-700/80 dark:bg-slate-900/60'
@@ -284,11 +444,11 @@ export function BookingModal({
                       </div>
                       <p className="font-mono-num mt-1 text-base font-bold text-[#0284C7] dark:text-[#38BDF8]">
                         {formatRupiah(item.price)}
-                        <span className="ml-1 font-sans text-xs font-normal text-slate-500 dark:text-slate-400">
+                        <span className="ml-1 font-sans text-[11px] font-normal text-slate-500 dark:text-slate-400">
                           / {item.unitLabel}
                         </span>
                       </p>
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
                         {item.description}
                       </p>
                     </button>
@@ -297,56 +457,173 @@ export function BookingModal({
               </div>
             </div>
 
-            {/* Right: Configuration & QRIS Checkout */}
+            {/* Right: Mode (50/50), Gender, Date Picker, Add-ons & Checkout */}
             <div className="flex flex-col justify-between space-y-4 rounded-2xl border border-slate-200/90 bg-white/90 p-5 dark:border-slate-700/80 dark:bg-slate-900/75">
-              <div className="space-y-4">
-                <h3 className="text-base font-bold">Ringkasan Pesanan</h3>
+              <div className="space-y-3.5">
+                <h3 className="text-base font-bold">Konfigurasi Pesanan</h3>
 
-                {(selectedService.category === 'shower' || selectedService.category === 'bundle') && (
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      Pilih Bilik Smart Shower
-                    </label>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {availableShowers.map((sh) => {
-                        const disabled = sh.status !== 'available';
-                        const isSel = selectedZoneId === sh.id;
-                        return (
-                          <button
-                            key={sh.id}
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => setSelectedZoneId(sh.id)}
-                            className={`rounded-lg border px-2 py-1.5 text-xs font-semibold transition ${
-                              isSel && !disabled
-                                ? 'border-[#0F294A] bg-[#0F294A] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#08182E]'
-                                : disabled
-                                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-600'
-                                  : 'border-slate-200 bg-white text-[#0F294A] hover:border-[#38BDF8] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                            }`}
-                          >
-                            {sh.shortLabel.replace('Bilik ', 'B')}
-                          </button>
-                        );
-                      })}
+                {isShowerBooking && (
+                  <>
+                    {/* 50/50 Mode Switch */}
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        Sistem Booking (50% Jauh Hari · 50% Walk-In)
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setBookingMode('walkin')}
+                          className={`rounded-lg border px-2 py-2 text-xs font-semibold transition ${
+                            bookingMode === 'walkin'
+                              ? 'border-[#0F294A] bg-[#0F294A] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#08182E]'
+                              : 'border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          Langsung (Walk-In)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBookingMode('advance')}
+                          className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-semibold transition ${
+                            bookingMode === 'advance'
+                              ? 'border-[#0F294A] bg-[#0F294A] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#08182E]'
+                              : 'border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          <Calendar className="h-3.5 w-3.5" />
+                          Pilih Tanggal
+                        </button>
+                      </div>
                     </div>
-                  </div>
+
+                    {/* Date & Time Picker when bookingMode === 'advance' */}
+                    {bookingMode === 'advance' && (
+                      <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/60 p-3 dark:border-sky-800/80 dark:bg-sky-950/35">
+                        <div className="flex items-center justify-between gap-2">
+                          <label htmlFor="booking-date" className="text-xs font-semibold">
+                            Tanggal Kedatangan
+                          </label>
+                          <input
+                            id="booking-date"
+                            type="date"
+                            min={getDefaultDateString(0)}
+                            value={bookingDate}
+                            onChange={(e) => setBookingDate(e.target.value)}
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#0F294A] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          />
+                        </div>
+                        <div className="grid grid-cols-3 gap-1">
+                          {TIME_SLOTS.map((slot) => (
+                            <button
+                              key={slot}
+                              type="button"
+                              onClick={() => setBookingTimeSlot(slot)}
+                              className={`font-mono-num rounded-md border py-1 text-[11px] font-semibold transition ${
+                                bookingTimeSlot === slot
+                                  ? 'border-[#0284C7] bg-[#0284C7] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#08182E]'
+                                  : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                              }`}
+                            >
+                              {slot}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Separated Women / Men Wing */}
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        Pilih Sayap Kamar Mandi (Terpisah)
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setGender('female')}
+                          className={`rounded-lg border py-1.5 text-xs font-semibold transition ${
+                            gender === 'female'
+                              ? 'border-pink-600 bg-pink-600 text-white'
+                              : 'border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          Wanita (P1–P4)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGender('male')}
+                          className={`rounded-lg border py-1.5 text-xs font-semibold transition ${
+                            gender === 'male'
+                              ? 'border-[#0F294A] bg-[#0F294A] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#08182E]'
+                              : 'border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          Pria (L1–L4)
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Booth selector showing only the 50% booths matching mode & gender */}
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        Bilik {bookingMode === 'advance' ? 'Booking Jauh Hari' : 'Walk-In Langsung'} (2 bilik / sayap)
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {filteredShowers.map((sh) => {
+                          const disabled = bookingMode === 'walkin' && sh.status !== 'available';
+                          const isSel = selectedZoneId === sh.id;
+                          return (
+                            <button
+                              key={sh.id}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => setSelectedZoneId(sh.id)}
+                              className={`rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition ${
+                                isSel && !disabled
+                                  ? 'border-[#0F294A] bg-[#0F294A] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#08182E]'
+                                  : disabled
+                                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-slate-800/50'
+                                    : 'border-slate-200 bg-white text-[#0F294A] hover:border-[#38BDF8] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                              }`}
+                            >
+                              <div>{sh.shortLabel}</div>
+                              <div className="text-[10px] font-normal opacity-80">
+                                {bookingMode === 'advance'
+                                  ? 'Siap dipesan tanggal'
+                                  : sh.status === 'available'
+                                    ? 'Kosong (Siap)'
+                                    : sh.status === 'cleaning'
+                                      ? 'Dibersihkan'
+                                      : 'Sedang Terisi'}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
                 )}
 
-                {selectedService.category !== 'bundle' && selectedService.category !== 'membership' && (
+                {selectedService.category !== 'membership' && (
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      Add-on Opsional
+                    <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Add-on Berbayar (Opsional)
                     </label>
-                    <div className="space-y-1.5">
-                      {addonCatalog
+                    <div className="space-y-1">
+                      {paidAddonCatalog
                         .filter((a) => a.id !== selectedService.id)
+                        .filter(
+                          (a) =>
+                            !(
+                              selectedService.category === 'bundle' &&
+                              (a.id === 'addon-towel' || a.id === 'addon-locker')
+                            ),
+                        )
                         .map((addon) => {
                           const checked = selectedAddons.includes(addon.id);
                           return (
                             <label
                               key={addon.id}
-                              className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700"
+                              className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700"
                             >
                               <span className="flex items-center gap-2 font-medium">
                                 <input
@@ -367,27 +644,28 @@ export function BookingModal({
                   </div>
                 )}
 
-                {(selectedService.category === 'bundle' || selectedService.category === 'brew') && (
+                {(selectedService.category === 'bundle' || selectedService.category === 'vending') && (
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      Pilihan Minuman Brew Bar
+                    <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Pilihan Vending Machine &amp; Instan
                     </label>
                     <select
-                      value={drinkChoice}
-                      onChange={(e) => setDrinkChoice(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F294A] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      value={instantItemChoice}
+                      onChange={(e) => setInstantItemChoice(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#0F294A] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     >
-                      {DRINK_OPTIONS.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
+                      {INSTANT_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
                         </option>
                       ))}
                     </select>
                   </div>
                 )}
 
+                {/* Payment Methods */}
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Metode Pembayaran
                   </label>
                   <div className="grid grid-cols-3 gap-1.5">
@@ -413,7 +691,7 @@ export function BookingModal({
                           : 'border-slate-200 dark:border-slate-700'
                       }`}
                     >
-                      FreshPass
+                      Member
                     </button>
                     <button
                       type="button"
@@ -430,27 +708,54 @@ export function BookingModal({
                   </div>
                 </div>
 
-                <div className="space-y-1.5 border-t border-slate-200 pt-3 text-xs dark:border-slate-700">
+                {/* Price Breakdown */}
+                <div className="space-y-1 border-t border-slate-200 pt-3 text-xs dark:border-slate-700">
                   <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                    <span>Subtotal</span>
+                    <span>Harga Dasar + Add-on</span>
                     <span className="font-mono-num">{formatRupiah(pricing.base)}</span>
                   </div>
+                  {pricing.dynPct !== 0 && paymentMethod !== 'freshpass' && (
+                    <div
+                      className={`flex justify-between ${
+                        pricing.dynAmt < 0
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-amber-700 dark:text-amber-400'
+                      }`}
+                    >
+                      <span>
+                        {pricing.dynAmt < 0 ? 'Diskon jam sepi' : 'Penyesuaian jam ramai'} (
+                        {pricing.dynPct > 0 ? `+${pricing.dynPct}` : pricing.dynPct}%)
+                      </span>
+                      <span className="font-mono-num">
+                        {pricing.dynAmt > 0 ? `+${formatRupiah(pricing.dynAmt)}` : formatRupiah(pricing.dynAmt)}
+                      </span>
+                    </div>
+                  )}
+                  {pricing.protectedByMember && paymentMethod !== 'freshpass' && (
+                    <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                      Bebas kenaikan jam ramai (Proteksi Member FreshPass).
+                    </div>
+                  )}
                   {pricing.discAmt > 0 && paymentMethod !== 'freshpass' && (
                     <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                      <span>Diskon dinamis ({pricing.discPct}%)</span>
+                      <span>Promo tambahan ({pricing.discPct}%)</span>
                       <span className="font-mono-num">-{formatRupiah(pricing.discAmt)}</span>
                     </div>
                   )}
                   <div className="flex justify-between pt-1 text-base font-bold">
                     <span>Total</span>
                     <span className="font-mono-num text-[#0284C7] dark:text-[#38BDF8]">
-                      {paymentMethod === 'freshpass' ? '1 Kuota' : formatRupiah(pricing.total)}
+                      {paymentMethod === 'freshpass'
+                        ? pricing.addonTotal > 0
+                          ? `1 Kuota + ${formatRupiah(pricing.addonTotal)}`
+                          : '1 Kuota Member'
+                        : formatRupiah(pricing.total)}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {error && (
                   <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
                     {error}

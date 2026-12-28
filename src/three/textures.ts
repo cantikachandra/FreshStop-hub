@@ -207,19 +207,19 @@ export function createScreenAnalyticsTexture(variant: 'ops' | 'menu' | 'vending'
     ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('AI Orchestrator Live', 20, 28);
   } else if (variant === 'menu') {
-    ctx.fillStyle = '#10243D';
+    ctx.fillStyle = '#0D223A';
     ctx.fillRect(0, 0, 256, 160);
     ctx.fillStyle = '#F8FAFC';
-    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('BREW BAR MENU', 20, 30);
+    ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('VENDING & INSTAN', 16, 28);
     ctx.fillStyle = '#38BDF8';
-    ctx.fillRect(20, 42, 120, 3);
-    ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillRect(16, 39, 146, 3);
+    ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = '#E2E8F0';
-    ctx.fillText('Es Kopi Susu · 22k', 20, 72);
-    ctx.fillText('Iced Americano · 22k', 20, 98);
-    ctx.fillText('Matcha Latte · 22k', 20, 124);
-    ctx.fillText('Fresh & Brew · 65k', 20, 148);
+    ctx.fillText('Kopi Instan Panas · 15k', 16, 67);
+    ctx.fillText('Cup Noodle · 15k', 16, 91);
+    ctx.fillText('Elektrolit Dingin · 15k', 16, 115);
+    ctx.fillText('Handuk / Odol · 7-10k', 16, 139);
   } else {
     ctx.fillStyle = '#E2E8F0';
     ctx.fillRect(0, 0, 256, 384);
@@ -234,6 +234,13 @@ export function createScreenAnalyticsTexture(variant: 'ops' | 'menu' | 'vending'
         ctx.fillRect(28 + c * 42, 28 + r * 68, 6, 34);
       }
     }
+    ctx.fillStyle = '#0F294A';
+    ctx.fillRect(16, 346, 224, 28);
+    ctx.fillStyle = '#38BDF8';
+    ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('OTOMATIS · QR INSTAN', 128, 365);
+    ctx.textAlign = 'left';
   }
   return finalizeTexture(canvas, anisotropy, true);
 }
@@ -265,3 +272,163 @@ export function createKioskScreenTexture(anisotropy: number): THREE.CanvasTextur
   ctx.fillText('Scan & Go!', 64, 160);
   return finalizeTexture(canvas, anisotropy, true);
 }
+
+export function createSolidDoorTexture(
+  baseHex: string,
+  trimHex: string,
+  codeText: string,
+  anisotropy: number,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  // Solid opaque architectural door finish
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Subtle recessed architectural grooves (privacy solid door)
+  ctx.strokeStyle = 'rgba(15, 41, 74, 0.14)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(20, 22, 216, 468);
+  ctx.strokeStyle = 'rgba(15, 41, 74, 0.10)';
+  ctx.lineWidth = 2;
+  for (const x of [68, 128, 188]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 38);
+    ctx.lineTo(x, 474);
+    ctx.stroke();
+  }
+
+  // Color-coded horizontal privacy band
+  ctx.fillStyle = trimHex;
+  ctx.fillRect(20, 128, 216, 36);
+
+  // Crisp booth code label on the opaque door
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(codeText, 128, 146);
+
+  // Bottom ventilation louver slits (classic neat shower door detail)
+  ctx.fillStyle = 'rgba(15, 41, 74, 0.25)';
+  for (let i = 0; i < 4; i++) {
+    ctx.fillRect(58, 424 + i * 11, 140, 5);
+  }
+
+  return finalizeTexture(canvas, anisotropy, true);
+}
+
+export function createWingSignTexture(
+  title: string,
+  subtitle: string,
+  accentHex: string,
+  anisotropy: number,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#0F294A';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(6, 6, 500, 116);
+
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(20, 22, 12, 84);
+
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = '700 38px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, 52, 48);
+
+  ctx.fillStyle = '#CBD5E1';
+  ctx.font = '500 21px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(subtitle, 52, 88);
+
+  return finalizeTexture(canvas, anisotropy, true);
+}
+
+export function createPrayerRugTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  // Serene deep emerald/teal Musholla carpet
+  ctx.fillStyle = '#0D5C54';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Outer gold-cream border
+  ctx.strokeStyle = '#D9C598';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(18, 18, 476, 476);
+
+  // 3 saf rows x 2 sajadah arch columns
+  const cols = 3;
+  const rows = 2;
+  const cw = (512 - 56) / cols;
+  const ch = (512 - 56) / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = 28 + c * cw + 8;
+      const y = 28 + r * ch + 10;
+      const w = cw - 16;
+      const h = ch - 20;
+
+      ctx.fillStyle = '#0F766E';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = '#E6D8B5';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
+
+      // Mihrab arch motif pointing toward kiblat (-Z top)
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.22, y + h * 0.55);
+      ctx.lineTo(x + w * 0.22, y + h * 0.26);
+      ctx.quadraticCurveTo(x + w * 0.5, y + h * 0.08, x + w * 0.78, y + h * 0.26);
+      ctx.lineTo(x + w * 0.78, y + h * 0.55);
+      ctx.strokeStyle = '#FDE68A';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  }
+
+  return finalizeTexture(canvas, anisotropy, true);
+}
+
+export function createWaterHeaterScreenTexture(
+  tempLabel: string,
+  anisotropy: number,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#0B1F3A';
+  ctx.fillRect(0, 0, 160, 128);
+  ctx.strokeStyle = '#38BDF8';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 152, 120);
+
+  ctx.fillStyle = '#38BDF8';
+  ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('WATER HEATER', 80, 30);
+
+  ctx.fillStyle = '#F59E0B';
+  ctx.font = '700 44px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(tempLabel, 80, 78);
+
+  ctx.fillStyle = '#10B981';
+  ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('ECO READY', 80, 108);
+
+  return finalizeTexture(canvas, anisotropy, true);
+}
+

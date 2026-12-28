@@ -89,11 +89,20 @@ export const api = {
 
   getHubState: () => apiFetch<HubStateSnapshot>('/api/hub/state'),
 
+  getPricingPreview: (date: string) =>
+    apiFetch<{ demandPricing: HubStateSnapshot['demandPricing'] }>(
+      `/api/hub/pricing-preview?date=${encodeURIComponent(date)}`,
+    ),
+
   createBooking: (payload: {
     serviceId: string;
     zoneId?: string;
+    bookingMode?: 'advance' | 'walkin';
+    gender?: 'female' | 'male';
+    bookingDate?: string;
+    bookingTimeSlot?: string;
     addons?: string[];
-    drinkChoice?: string;
+    instantItemChoice?: string;
     paymentMethod: 'qris' | 'freshpass' | 'wallet';
     notes?: string;
   }) =>
@@ -148,6 +157,11 @@ export const api = {
     apiFetch<{ ticket: EscalationTicket; state: HubStateSnapshot }>(
       `/api/admin/tickets/${encodeURIComponent(id)}/resolve`,
       { method: 'POST', body: JSON.stringify({ note }) },
+    ),
+  adminSetCrowdOverride: (percent: number | null) =>
+    apiFetch<{ demandPricing: HubStateSnapshot['demandPricing']; state: HubStateSnapshot }>(
+      '/api/admin/pricing/crowd-override',
+      { method: 'POST', body: JSON.stringify({ percent }) },
     ),
   adminSetManualFallback: (enabled: boolean) =>
     apiFetch<{ manualFallback: boolean; state: HubStateSnapshot }>('/api/admin/manual-fallback', {

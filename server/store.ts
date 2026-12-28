@@ -1,9 +1,14 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import QRCode from 'qrcode';
 import type {
   AgentName,
   AiOrchestratorLog,
+  BookingMode,
   BookingRecord,
+  DemandPricingSnapshot,
   DynamicPricingProposal,
   EscalationTicket,
   HubStateSnapshot,
@@ -12,6 +17,7 @@ import type {
   PublicUser,
   RestockDraft,
   ServiceCatalogItem,
+  ShowerGender,
   UserRole,
 } from '../src/types.ts';
 
@@ -31,16 +37,43 @@ interface FreshHubDb {
   aiLogs: AiOrchestratorLog[];
   bookings: BookingRecord[];
   manualFallback: boolean;
+  crowdOverridePercent: number | null; // Optional admin simulation override for testing surge/discount
 }
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16
-    ? process.env.SESSION_SECRET
-    : crypto.randomBytes(32).toString('hex');
+function loadOrCreateSessionSecret(): string {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+    return process.env.SESSION_SECRET;
+  }
+  const keyFile = path.join(os.tmpdir(), '.freshhub_session_secret');
+  try {
+    if (fs.existsSync(keyFile)) {
+      const existing = fs.readFileSync(keyFile, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(keyFile, generated, { mode: 0o600 });
+    return generated;
+  } catch {
+    const g = globalThis as { __freshHubSecret?: string };
+    if (!g.__freshHubSecret) {
+      g.__freshHubSecret = crypto.randomBytes(32).toString('hex');
+    }
+    return g.__freshHubSecret;
+  }
+}
 
+const SESSION_SECRET = loadOrCreateSessionSecret();
 const MAX_DYNAMIC_DISCOUNT_PERCENT = 20;
+const MAX_SURGE_PERCENT = 25;
 const CLEANING_SLA_MINUTES = 5;
 const GUARANTEE_CREDIT_AMOUNT = 10000;
+const BASE_SHOWER_PRICE = 35000;
+
+function todayDateString(): string {
+  const now = new Date();
+  const wib = new Date(now.getTime() + 7 * 3600000);
+  return wib.toISOString().slice(0, 10);
+}
 
 function makeId(prefix: string): string {
   return `${prefix}-${crypto.randomBytes(4).toString('hex')}`;
@@ -59,11 +92,20 @@ export function verifyPassword(password: string, storedHash: string, salt: strin
   return crypto.timingSafeEqual(computed, expected);
 }
 
-export function signSessionToken(userId: string, role: UserRole): string {
+export interface SessionClaims {
+  userId: string;
+  role: UserRole;
+  name?: string;
+  email?: string;
+}
+
+export function signSessionToken(user: PublicUser): string {
   const payload = Buffer.from(
     JSON.stringify({
-      sub: userId,
-      role,
+      sub: user.id,
+      role: user.role,
+      name: user.name,
+      email: user.email,
       exp: Date.now() + 1000 * 60 * 60 * 24 * 7,
     }),
   ).toString('base64url');
@@ -71,7 +113,7 @@ export function signSessionToken(userId: string, role: UserRole): string {
   return `${payload}.${sig}`;
 }
 
-export function verifySessionToken(token: string): { userId: string; role: UserRole } | null {
+export function verifySessionToken(token: string): SessionClaims | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
@@ -85,12 +127,19 @@ export function verifySessionToken(token: string): { userId: string; role: UserR
     const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
       sub?: string;
       role?: UserRole;
+      name?: string;
+      email?: string;
       exp?: number;
     };
     if (!decoded.sub || !decoded.role || !decoded.exp || decoded.exp < Date.now()) {
       return null;
     }
-    return { userId: decoded.sub, role: decoded.role };
+    return {
+      userId: decoded.sub,
+      role: decoded.role,
+      name: decoded.name,
+      email: decoded.email,
+    };
   } catch {
     return null;
   }
@@ -117,21 +166,76 @@ const SERVICES: ServiceCatalogItem[] = [
     id: 'shower-15',
     name: 'Smart Shower 15 Menit',
     category: 'shower',
-    price: 35000,
+    price: BASE_SHOWER_PRICE,
     unitLabel: 'per sesi',
-    description: 'Bilik mandi privat dengan kontrol suhu digital, rainfall shower, dan pengering rambut.',
-    includes: ['Akses QR bilik privat 15 menit', 'Sabun & sampo organik', 'Jaminan Siap Saat Tiba'],
-    eligibleForDiscount: true,
+    description:
+      'Bilik mandi privat tertutup penuh (terpisah Wanita & Pria) dengan water heater digital. Sabun & sampo organik GRATIS.',
+    includes: [
+      'Akses QR bilik privat 15 menit',
+      'Water heater digital 38–41°C',
+      'Sabun & sampo organik GRATIS',
+    ],
+    eligibleForDynamicPricing: true,
+  },
+  {
+    id: 'bundle-fresh-go',
+    name: 'Paket Fresh & Go',
+    category: 'bundle',
+    price: 60000,
+    unitLabel: 'paket lengkap',
+    description:
+      'Mandi segar lengkap: bilik privat + sabun & sampo GRATIS + handuk + loker 12 jam + 1 item minuman/instan vending.',
+    includes: [
+      'Smart Shower 15 menit + water heater',
+      'Sabun & sampo organik GRATIS',
+      'Handuk mikrofiber + Loker 12 jam',
+      '1 pilihan minuman/instan vending',
+    ],
+    eligibleForDynamicPricing: true,
   },
   {
     id: 'addon-towel',
-    name: 'Add-on Handuk',
+    name: 'Handuk Mikrofiber',
     category: 'addon',
     price: 10000,
-    unitLabel: 'per handuk',
-    description: 'Handuk mikrofiber hangat higienis yang disterilisasi UV setiap selesai pakai.',
-    includes: ['Handuk mikrofiber ukuran besar', 'Sterilisasi UV tertutup'],
-    eligibleForDiscount: false,
+    unitLabel: 'berbayar',
+    description: 'Handuk mikrofiber hangat steril UV (layanan tambahan berbayar).',
+    includes: ['Handuk besar steril UV'],
+    eligibleForDynamicPricing: false,
+    isPaidAddon: true,
+  },
+  {
+    id: 'addon-hairdryer',
+    name: 'Sewa Hairdryer Ionic',
+    category: 'addon',
+    price: 8000,
+    unitLabel: 'berbayar',
+    description: 'Pengering rambut ionic cepat kering untuk pemakaian di area vanity (berbayar).',
+    includes: ['Hairdryer ionic 1800W higienis'],
+    eligibleForDynamicPricing: false,
+    isPaidAddon: true,
+  },
+  {
+    id: 'addon-oral-care',
+    name: 'Odol & Sikat Gigi',
+    category: 'addon',
+    price: 7000,
+    unitLabel: 'berbayar',
+    description: 'Paket odol & sikat gigi sekali pakai tersegel (sabun & sampo tetap GRATIS).',
+    includes: ['Sikat gigi lembut tersegel', 'Odol travel mint'],
+    eligibleForDynamicPricing: false,
+    isPaidAddon: true,
+  },
+  {
+    id: 'shoe-care',
+    name: 'Sandal / Sepatu & Shoe Care',
+    category: 'care',
+    price: 15000,
+    unitLabel: 'berbayar',
+    description: 'Sandal anti-slip / sewa sepatu kering + pengering & penyegar sepatu antibakteri (berbayar).',
+    includes: ['Sandal anti-slip bersih', 'Spray antibakteri & pengering UV'],
+    eligibleForDynamicPricing: false,
+    isPaidAddon: true,
   },
   {
     id: 'addon-locker',
@@ -141,54 +245,42 @@ const SERVICES: ServiceCatalogItem[] = [
     unitLabel: '12 jam',
     description: 'Smart Locker dengan kunci QR dinamis untuk tas kerja, laptop, atau perlengkapan lari.',
     includes: ['Kapasitas ransel & sepatu', 'Port pengisian daya USB-C'],
-    eligibleForDiscount: false,
+    eligibleForDynamicPricing: false,
+    isPaidAddon: true,
   },
   {
-    id: 'bundle-fresh-brew',
-    name: 'Paket Fresh & Brew',
-    category: 'bundle',
-    price: 65000,
-    unitLabel: 'paket lengkap',
-    description: 'Solusi komplit habis lari langsung ngantor: mandi, handuk, loker, dan kopi pilihan.',
-    includes: ['Smart Shower 15 menit', 'Handuk mikrofiber', 'Loker 12 jam', '1 minuman Brew Bar'],
-    eligibleForDiscount: true,
+    id: 'vending-instant',
+    name: 'Vending Machine & Instan',
+    category: 'vending',
+    price: 15000,
+    unitLabel: 'per item',
+    description:
+      'Self-service otomatis tanpa kafe: kopi instan panas/dingin, minuman elektrolit, cup noodle, & snack energi.',
+    includes: ['Dispenser air panas otomatis', 'Pengambilan instan kode QR'],
+    eligibleForDynamicPricing: true,
   },
   {
     id: 'freshpass-monthly',
-    name: 'FreshPass Bulanan',
+    name: 'Member FreshPass',
     category: 'membership',
     price: 399000,
     unitLabel: 'per bulan',
-    description: 'Langganan hemat untuk pelari & komuter rutin dengan prioritas slot otomatis.',
-    includes: ['8x sesi Smart Shower / bulan', 'Gratis handuk & loker 12 jam', 'Prioritas antrean & OTW'],
-    eligibleForDiscount: false,
-  },
-  {
-    id: 'brew-bar-item',
-    name: 'Brew Bar',
-    category: 'brew',
-    price: 22000,
-    unitLabel: 'per gelas',
-    description: 'Es kopi susu gula aren, americano, matcha latte, atau cold brew siap saat kamu keluar bilik.',
-    includes: ['Diseduh sinkron fitur Saya OTW', 'Pilihan es atau panas'],
-    eligibleForDiscount: true,
-  },
-  {
-    id: 'shoe-care',
-    name: 'Sandal & Shoe Care',
-    category: 'care',
-    price: 15000,
-    unitLabel: 'per layanan',
-    description: 'Sandal bersih sekali pakai serta layanan kilat pengeringan & penyegar sepatu lari.',
-    includes: ['Sandal anti-slip', 'Spray antibakteri & pengering UV'],
-    eligibleForDiscount: false,
+    description:
+      'Keanggotaan bulanan hemat: 8x mandi, gratis handuk & loker, kebal kenaikan harga jam ramai, & prioritas booking jauh hari.',
+    includes: [
+      '8x sesi Smart Shower / bulan',
+      'Gratis handuk & loker 12 jam',
+      'Bebas surge pricing jam ramai',
+      'Prioritas slot booking tanggal',
+    ],
+    eligibleForDynamicPricing: false,
   },
 ];
 
 function createInitialDb(): FreshHubDb {
   const now = Date.now();
   const minsAgo = (m: number) => new Date(now - m * 60000).toISOString();
-  const minsAhead = (m: number) => new Date(now + m * 60000).toISOString();
+  const today = todayDateString();
 
   const budiPw = hashPassword('FreshHub2026!');
   const adminPw = hashPassword('AdminFresh2026!');
@@ -228,153 +320,183 @@ function createInitialDb(): FreshHubDb {
     },
   ];
 
+  const baseFree = ['Sabun Organik (Gratis)', 'Sampo Organik (Gratis)', 'Water Heater Digital'];
+  const basePaid = ['Handuk Rp10rb', 'Hairdryer Rp8rb', 'Odol & Sikat Gigi Rp7rb', 'Sandal/Sepatu Rp15rb'];
+
   const zones: HubZone[] = [
+    // --- SAYAP WANITA (P1–P4): 2 Booking Jauh Hari + 2 Walk-In ---
     {
       id: 'bilik-1',
-      name: 'Smart Shower — Bilik 1',
-      shortLabel: 'Bilik 1',
+      name: 'Shower Wanita — Bilik P1',
+      shortLabel: 'P1 (Wanita)',
       kind: 'shower',
+      gender: 'female',
+      bookingMode: 'advance',
       status: 'available',
       waitMinutes: 0,
-      capacityLabel: '1 orang · 15 mnt',
-      description: 'Bilik sudut luas dengan rainfall shower digital, rak tas kering, dan kontrol suhu otomatis.',
+      capacityLabel: 'Wanita · Booking Jauh Hari',
+      description: 'Bilik mandi tertutup khusus wanita dengan pintu solid tidak transparan dan water heater digital. Dapat dipesan jauh hari dengan pilih tanggal.',
       temperatureC: 39,
+      waterHeaterModel: 'Ariston Pro Smart 50L',
       waterPressure: 'Optimal',
-      privacyNote: 'Bebas kamera & mikrofon. Akses hanya dengan QR dinamis.',
-      lastCleanedBy: 'Dimas (Staf)',
+      freeAmenities: baseFree,
+      paidAmenities: basePaid,
+      privacyNote: 'Area khusus wanita. Pintu solid tidak transparan, bebas kamera & mikrofon.',
+      lastCleanedBy: 'Rina (Staf)',
       lastCleanedAt: minsAgo(12),
-      otwActive: false,
-      otwEtaMinutes: null,
-      currentBookingId: null,
-      currentUserName: null,
     },
     {
       id: 'bilik-2',
-      name: 'Smart Shower — Bilik 2',
-      shortLabel: 'Bilik 2',
+      name: 'Shower Wanita — Bilik P2',
+      shortLabel: 'P2 (Wanita)',
       kind: 'shower',
+      gender: 'female',
+      bookingMode: 'advance',
       status: 'occupied',
       waitMinutes: 9,
-      capacityLabel: '1 orang · 15 mnt',
-      description: 'Bilik reguler dilengkapi dispenser sabun organik & hair dryer ionic.',
+      capacityLabel: 'Wanita · Booking Jauh Hari',
+      description: 'Bilik mandi tertutup khusus wanita dengan pemanas air instan dan rak tas kering. Slot reservasi tanggal.',
       temperatureC: 40,
+      waterHeaterModel: 'Ariston Pro Smart 50L',
       waterPressure: 'Optimal',
-      privacyNote: 'Bebas kamera & mikrofon. Akses hanya dengan QR dinamis.',
+      freeAmenities: baseFree,
+      paidAmenities: basePaid,
+      privacyNote: 'Area khusus wanita. Pintu solid tidak transparan, bebas kamera & mikrofon.',
       currentBookingId: 'bk-active-02',
-      currentUserName: 'Raka Pratama',
-      lastCleanedBy: 'Dimas (Staf)',
+      currentUserName: 'Nadia Safitri',
+      lastCleanedBy: 'Rina (Staf)',
       lastCleanedAt: minsAgo(25),
-      otwActive: false,
-      otwEtaMinutes: null,
     },
     {
       id: 'bilik-3',
-      name: 'Smart Shower — Bilik 3',
-      shortLabel: 'Bilik 3',
+      name: 'Shower Wanita — Bilik P3',
+      shortLabel: 'P3 (Wanita)',
       kind: 'shower',
+      gender: 'female',
+      bookingMode: 'walkin',
       status: 'cleaning',
       waitMinutes: 3,
-      capacityLabel: '1 orang · 15 mnt',
-      description: 'Bilik sedang disanitasi & dikeringkan oleh petugas. Target selesai < 5 menit.',
+      capacityLabel: 'Wanita · Pesan Langsung (Walk-In)',
+      description: 'Khusus pesan langsung di tempat (tidak bisa booking jauh hari). Sedang disanitasi oleh petugas.',
       temperatureC: 38,
+      waterHeaterModel: 'Ariston Pro Smart 50L',
       waterPressure: 'Siaga',
-      privacyNote: 'Bebas kamera & mikrofon. Akses hanya dengan QR dinamis.',
+      freeAmenities: baseFree,
+      paidAmenities: basePaid,
+      privacyNote: 'Area khusus wanita. Pintu solid tidak transparan, bebas kamera & mikrofon.',
       cleaningStartedAt: minsAgo(2),
       cleaningEscalated: false,
       lastCleanedBy: 'Rina (Staf)',
       lastCleanedAt: minsAgo(38),
-      otwActive: false,
-      otwEtaMinutes: null,
     },
     {
       id: 'bilik-4',
-      name: 'Smart Shower — Bilik 4',
-      shortLabel: 'Bilik 4',
+      name: 'Shower Wanita — Bilik P4',
+      shortLabel: 'P4 (Wanita)',
       kind: 'shower',
+      gender: 'female',
+      bookingMode: 'walkin',
       status: 'available',
       waitMinutes: 0,
-      capacityLabel: '1 orang · 15 mnt',
-      description: 'Bilik dekat vanity mirror dengan exhaust cepat & penerangan daylight hangat.',
+      capacityLabel: 'Wanita · Pesan Langsung (Walk-In)',
+      description: 'Khusus pesan langsung di tempat (kuota 50% walk-in). Dekat vanity hairdryer & water heater terpusat.',
       temperatureC: 39,
+      waterHeaterModel: 'Ariston Pro Smart 50L',
       waterPressure: 'Optimal',
-      privacyNote: 'Bebas kamera & mikrofon. Akses hanya dengan QR dinamis.',
+      freeAmenities: baseFree,
+      paidAmenities: basePaid,
+      privacyNote: 'Area khusus wanita. Pintu solid tidak transparan, bebas kamera & mikrofon.',
       lastCleanedBy: 'Rina (Staf)',
       lastCleanedAt: minsAgo(8),
-      otwActive: false,
-      otwEtaMinutes: null,
     },
+
+    // --- SAYAP PRIA (L1–L4): 2 Booking Jauh Hari + 2 Walk-In ---
     {
       id: 'bilik-5',
-      name: 'Smart Shower — Bilik 5',
-      shortLabel: 'Bilik 5',
+      name: 'Shower Pria — Bilik L1',
+      shortLabel: 'L1 (Pria)',
       kind: 'shower',
+      gender: 'male',
+      bookingMode: 'advance',
       status: 'available',
       waitMinutes: 0,
-      capacityLabel: '1 orang · 15 mnt',
-      description: 'Bilik sayap kanan dengan pemanas instan dan pengait perlengkapan lari.',
+      capacityLabel: 'Pria · Booking Jauh Hari',
+      description: 'Bilik mandi tertutup khusus pria dengan pintu solid tidak transparan dan water heater digital. Dapat dipesan jauh hari dengan pilih tanggal.',
       temperatureC: 38,
+      waterHeaterModel: 'Modena Smart Heater 50L',
       waterPressure: 'Optimal',
-      privacyNote: 'Bebas kamera & mikrofon. Akses hanya dengan QR dinamis.',
+      freeAmenities: baseFree,
+      paidAmenities: basePaid,
+      privacyNote: 'Area khusus pria. Pintu solid tidak transparan, bebas kamera & mikrofon.',
       lastCleanedBy: 'Dimas (Staf)',
       lastCleanedAt: minsAgo(15),
-      otwActive: false,
-      otwEtaMinutes: null,
     },
     {
       id: 'bilik-6',
-      name: 'Smart Shower — Bilik 6',
-      shortLabel: 'Bilik 6',
+      name: 'Shower Pria — Bilik L2',
+      shortLabel: 'L2 (Pria)',
       kind: 'shower',
+      gender: 'male',
+      bookingMode: 'advance',
       status: 'occupied',
       waitMinutes: 6,
-      capacityLabel: '1 orang · 15 mnt',
-      description: 'Bilik dekat area Brew Bar, ideal untuk paket Fresh & Brew ekspres.',
+      capacityLabel: 'Pria · Booking Jauh Hari',
+      description: 'Bilik mandi tertutup khusus pria dekat vending instan. Slot reservasi tanggal jauh hari.',
       temperatureC: 39,
+      waterHeaterModel: 'Modena Smart Heater 50L',
       waterPressure: 'Optimal',
-      privacyNote: 'Bebas kamera & mikrofon. Akses hanya dengan QR dinamis.',
+      freeAmenities: baseFree,
+      paidAmenities: basePaid,
+      privacyNote: 'Area khusus pria. Pintu solid tidak transparan, bebas kamera & mikrofon.',
       currentBookingId: 'bk-active-06',
-      currentUserName: 'Nadia Safitri',
-      lastCleanedBy: 'Rina (Staf)',
+      currentUserName: 'Raka Pratama',
+      lastCleanedBy: 'Dimas (Staf)',
       lastCleanedAt: minsAgo(31),
-      otwActive: false,
-      otwEtaMinutes: null,
     },
     {
       id: 'bilik-7',
-      name: 'Smart Shower — Bilik 7',
-      shortLabel: 'Bilik 7',
+      name: 'Shower Pria — Bilik L3',
+      shortLabel: 'L3 (Pria)',
       kind: 'shower',
+      gender: 'male',
+      bookingMode: 'walkin',
       status: 'cleaning',
       waitMinutes: 5,
-      capacityLabel: '1 orang · 15 mnt',
-      description: 'Menunggu verifikasi petugas setelah sanitasi melewati batas 5 menit.',
+      capacityLabel: 'Pria · Pesan Langsung (Walk-In)',
+      description: 'Khusus pesan langsung di tempat. Menunggu verifikasi petugas setelah sanitasi melewati batas 5 menit.',
       temperatureC: 39,
+      waterHeaterModel: 'Modena Smart Heater 50L',
       waterPressure: 'Siaga',
-      privacyNote: 'Bebas kamera & mikrofon. Akses hanya dengan QR dinamis.',
+      freeAmenities: baseFree,
+      paidAmenities: basePaid,
+      privacyNote: 'Area khusus pria. Pintu solid tidak transparan, bebas kamera & mikrofon.',
       cleaningStartedAt: minsAgo(7),
       cleaningEscalated: true,
       lastCleanedBy: 'Dimas (Staf)',
       lastCleanedAt: minsAgo(52),
-      otwActive: false,
-      otwEtaMinutes: null,
     },
     {
       id: 'bilik-8',
-      name: 'Smart Shower — Bilik 8',
-      shortLabel: 'Bilik 8',
+      name: 'Shower Pria — Bilik L4',
+      shortLabel: 'L4 (Pria)',
       kind: 'shower',
+      gender: 'male',
+      bookingMode: 'walkin',
       status: 'available',
       waitMinutes: 0,
-      capacityLabel: '1 orang · 15 mnt',
-      description: 'Bilik ujung yang tenang dengan ventilasi ganda & keran tekanan tinggi.',
+      capacityLabel: 'Pria · Pesan Langsung (Walk-In)',
+      description: 'Khusus pesan langsung di tempat (kuota 50% walk-in) dengan pemanas air cepat dan pengait pakaian lari.',
       temperatureC: 40,
+      waterHeaterModel: 'Modena Smart Heater 50L',
       waterPressure: 'Optimal',
-      privacyNote: 'Bebas kamera & mikrofon. Akses hanya dengan QR dinamis.',
-      lastCleanedBy: 'Rina (Staf)',
+      freeAmenities: baseFree,
+      paidAmenities: basePaid,
+      privacyNote: 'Area khusus pria. Pintu solid tidak transparan, bebas kamera & mikrofon.',
+      lastCleanedBy: 'Dimas (Staf)',
       lastCleanedAt: minsAgo(6),
-      otwActive: false,
-      otwEtaMinutes: null,
     },
+
+    // --- ZONA PENDUKUNG ---
     {
       id: 'smart-locker',
       name: 'Smart Locker Digital (12 Jam)',
@@ -383,32 +505,46 @@ function createInitialDb(): FreshHubDb {
       status: 'available',
       waitMinutes: 0,
       capacityLabel: '24 / 36 loker tersedia',
-      description: 'Tiga baris loker digital dengan akses QR dinamis, kompartemen tas laptop, dan colokan USB-C.',
+      description: 'Tiga baris loker digital dengan akses QR dinamis, kompartemen tas laptop, sepatu, dan port USB-C.',
       lockerAvailable: 24,
       lockerTotal: 36,
-      privacyNote: 'Area publik koridor dengan akses kunci digital terenkripsi.',
+      privacyNote: 'Kunci digital QR dinamis terenkripsi.',
     },
     {
-      id: 'brew-bar',
-      name: 'Brew Bar & Vending Machine',
-      shortLabel: 'Brew Bar',
-      kind: 'brewbar',
+      id: 'vending-station',
+      name: 'Vending Machine & Area Instan',
+      shortLabel: 'Vending & Instan',
+      kind: 'vending',
       status: 'available',
-      waitMinutes: 3,
-      capacityLabel: '2 antrean · racik ±3 mnt',
-      description: 'Bar kopi spesialti & 3 mesin vending otomatis. Sinkron dengan tombol "Saya OTW" agar siap saat selesai mandi.',
-      queueCount: 2,
-      drinkPrepMinutes: 3,
+      waitMinutes: 1,
+      capacityLabel: '4 mesin otomatis · tanpa antre barista',
+      description: 'Area serba instan otomatis: vending kopi panas/dingin, minuman elektrolit, cup noodle, dispenser air panas, dan rak perlengkapan mandi berbayar (handuk, odol & sikat gigi, sandal).',
+      queueCount: 0,
+      drinkPrepMinutes: 1,
+      paidAmenities: ['Kopi Instan Rp15rb', 'Cup Noodle Rp15rb', 'Odol & Sikat Gigi Rp7rb', 'Handuk Rp10rb'],
     },
     {
-      id: 'lobby-lounge',
-      name: 'Lounge, Lobby & Check-in QR',
-      shortLabel: 'Lobby & Lounge',
-      kind: 'lounge',
+      id: 'prayer-room',
+      name: 'Tempat Sholat (Musholla)',
+      shortLabel: 'Musholla',
+      kind: 'prayer',
       status: 'available',
       waitMinutes: 0,
-      capacityLabel: '3 kios mandiri aktif',
-      description: 'Resepsionis, ruang tunggu nyaman dengan sofa, dan 3 kios check-in QR mandiri 24 jam.',
+      capacityLabel: 'Kapasitas 6 jamaah · Area wudhu',
+      description: 'Ruang ibadah bersih & tenang berkarpet sajadah dengan penunjuk arah kiblat, mukena/sarung higienis, dan keran wudhu terpisah.',
+      prayerCapacity: 6,
+      privacyNote: 'Ruang tenang & tertutup, bebas kamera.',
+    },
+    {
+      id: 'waiting-area',
+      name: 'Kursi Tunggu & Check-in QR',
+      shortLabel: 'Kursi Tunggu',
+      kind: 'waiting',
+      status: 'available',
+      waitMinutes: 0,
+      capacityLabel: '12 kursi tunggu · 3 kios QR mandiri',
+      description: 'Deretan kursi tunggu ergonomis, layar jadwal bilik real-time, resepsionis, dan 3 kios check-in QR mandiri 24 jam.',
+      waitingSeats: 12,
     },
   ];
 
@@ -426,7 +562,7 @@ function createInitialDb(): FreshHubDb {
     },
     {
       id: 'inv-soap',
-      name: 'Sabun & Sampo Organik',
+      name: 'Sabun & Sampo Organik (Gratis)',
       category: 'amenity',
       stock: 14,
       minThreshold: 12,
@@ -436,8 +572,30 @@ function createInitialDb(): FreshHubDb {
       updatedAt: minsAgo(25),
     },
     {
+      id: 'inv-oral',
+      name: 'Odol & Sikat Gigi',
+      category: 'amenity',
+      stock: 22,
+      minThreshold: 25,
+      maxCapacity: 150,
+      unit: 'paket',
+      unitCost: 3500,
+      updatedAt: minsAgo(16),
+    },
+    {
+      id: 'inv-hairdryer',
+      name: 'Unit Hairdryer Ionic',
+      category: 'amenity',
+      stock: 8,
+      minThreshold: 5,
+      maxCapacity: 12,
+      unit: 'unit',
+      unitCost: 240000,
+      updatedAt: minsAgo(60),
+    },
+    {
       id: 'inv-sandal',
-      name: 'Sandal Anti-Slip Disposable',
+      name: 'Sandal & Sepatu Cadangan',
       category: 'care',
       stock: 28,
       minThreshold: 30,
@@ -447,37 +605,15 @@ function createInitialDb(): FreshHubDb {
       updatedAt: minsAgo(14),
     },
     {
-      id: 'inv-coffee',
-      name: 'Biji Kopi Arabika House Blend',
-      category: 'brewbar',
-      stock: 2.4,
-      minThreshold: 4,
-      maxCapacity: 15,
-      unit: 'kg',
-      unitCost: 185000,
+      id: 'inv-vending',
+      name: 'Stok Kopi & Mi Instan Vending',
+      category: 'vending',
+      stock: 34,
+      minThreshold: 40,
+      maxCapacity: 180,
+      unit: 'item',
+      unitCost: 8500,
       updatedAt: minsAgo(18),
-    },
-    {
-      id: 'inv-oatmilk',
-      name: 'Susu Oat Barista',
-      category: 'brewbar',
-      stock: 9,
-      minThreshold: 8,
-      maxCapacity: 36,
-      unit: 'liter',
-      unitCost: 42000,
-      updatedAt: minsAgo(22),
-    },
-    {
-      id: 'inv-shoecare',
-      name: 'Shoe Care Antibacterial Spray',
-      category: 'care',
-      stock: 7,
-      minThreshold: 5,
-      maxCapacity: 24,
-      unit: 'kaleng',
-      unitCost: 38000,
-      updatedAt: minsAgo(40),
     },
   ];
 
@@ -496,12 +632,12 @@ function createInitialDb(): FreshHubDb {
     },
     {
       id: 'rst-02',
-      itemId: 'inv-coffee',
-      itemName: 'Biji Kopi Arabika House Blend',
-      suggestedQty: 8,
-      unit: 'kg',
-      estimatedCost: 1480000,
-      reason: 'Sisa 2,4 kg cukup untuk ±1,5 hari operasional Brew Bar pada tren pesanan paket Fresh & Brew.',
+      itemId: 'inv-vending',
+      itemName: 'Stok Kopi & Mi Instan Vending',
+      suggestedQty: 80,
+      unit: 'item',
+      estimatedCost: 680000,
+      reason: 'Pengisian ulang mesin vending otomatis untuk minuman & makanan instan.',
       status: 'pending',
       proposedBy: 'Stok & Pasok',
       createdAt: minsAgo(18),
@@ -514,8 +650,8 @@ function createInitialDb(): FreshHubDb {
       title: 'Promo Jam Sepi Siang 15%',
       timeWindow: '11:00 – 15:00 WIB',
       discountPercent: 15,
-      reason: 'Prediksi okupansi bilik 32% pada jam makan siang. Diskon 15% (di bawah batas 20%) berpotensi menaikkan utilisasi bilik +24%.',
-      targetCategory: 'Smart Shower, Paket Fresh & Brew, Brew Bar',
+      reason: 'Melengkapi algoritma harga dinamis ketika okupansi siang turun di bawah 35%.',
+      targetCategory: 'Smart Shower, Paket Fresh & Go, Vending Instan',
       status: 'pending',
       proposedBy: 'Harga & Retensi',
       createdAt: minsAgo(35),
@@ -530,7 +666,7 @@ function createInitialDb(): FreshHubDb {
       userEmail: null,
       category: 'cleaning_sla',
       severity: 'high',
-      summary: 'Bilik 7 belum diverifikasi "Siap" lebih dari 5 menit setelah pembersihan dimulai.',
+      summary: 'Bilik L3 (Pria) belum diverifikasi "Siap" lebih dari 5 menit setelah pembersihan dimulai.',
       status: 'open',
       createdByAgent: 'Kebersihan & Operasional',
       createdAt: minsAgo(2),
@@ -542,8 +678,8 @@ function createInitialDb(): FreshHubDb {
       id: 'log-01',
       timestamp: minsAgo(2),
       agent: 'Kebersihan & Operasional',
-      action: 'Eskalasi SLA Bilik 7 (> 5 menit)',
-      reasoning: 'Durasi turnaround melewati batas 5 menit. Sesuai batas wewenang, AI tidak mengubah status bilik menjadi Tersedia tanpa verifikasi petugas.',
+      action: 'Eskalasi SLA Bilik L3 (Pria) > 5 menit',
+      reasoning: 'Durasi turnaround melewati batas 5 menit. AI tidak mengubah status bilik menjadi Tersedia tanpa verifikasi petugas.',
       authority: 'blocked_policy',
       targetId: 'bilik-7',
       toolName: 'delegate_hygiene_ops_agent',
@@ -551,41 +687,21 @@ function createInitialDb(): FreshHubDb {
     {
       id: 'log-02',
       timestamp: minsAgo(18),
-      agent: 'Stok & Pasok',
-      action: 'Draf restock Biji Kopi Arabika (8 kg)',
-      reasoning: 'Stok 2,4 kg berada di bawah batas minimum 4 kg. Draf dikirim ke supervisor untuk persetujuan manusia.',
-      authority: 'awaiting_human',
-      targetId: 'rst-02',
-      toolName: 'delegate_inventory_agent',
+      agent: 'Harga & Retensi',
+      action: 'Algoritma harga dinamis aktif',
+      reasoning: 'Harga otomatis naik hingga +25% saat ramai dan turun hingga -20% saat sepi berdasarkan okupansi bilik & tanggal booking.',
+      authority: 'autonomous',
+      toolName: 'delegate_pricing_agent',
     },
     {
       id: 'log-03',
       timestamp: minsAgo(24),
       agent: 'Stok & Pasok',
       action: 'Draf restock Handuk Mikrofiber (60 lembar)',
-      reasoning: 'Prediksi lonjakan komuter pagi besok membutuhkan buffer 60 handuk steril tambahan.',
+      reasoning: 'Stok 18/25 membutuhkan buffer tambahan menjelang jam ramai pagi.',
       authority: 'awaiting_human',
       targetId: 'rst-01',
       toolName: 'delegate_inventory_agent',
-    },
-    {
-      id: 'log-04',
-      timestamp: minsAgo(35),
-      agent: 'Harga & Retensi',
-      action: 'Usulan Promo Jam Sepi 15% (11:00–15:00)',
-      reasoning: 'Okupansi historis siang hari di bawah 35%. Usulan diskon dijaga maksimal 20% dan menunggu persetujuan manajer.',
-      authority: 'awaiting_human',
-      targetId: 'prc-01',
-      toolName: 'delegate_pricing_agent',
-    },
-    {
-      id: 'log-05',
-      timestamp: minsAgo(48),
-      agent: 'Slot & Antrean',
-      action: 'Kalkulasi ulang risiko no-show',
-      reasoning: '4 bilik kosong, 2 terisi, 2 pembersihan. Prediksi waktu tunggu rata-rata 2 menit dengan risiko no-show 8%.',
-      authority: 'autonomous',
-      toolName: 'delegate_slot_queue_agent',
     },
   ];
 
@@ -595,50 +711,31 @@ function createInitialDb(): FreshHubDb {
       code: 'FH-2026-8812',
       userId: 'user-budi',
       userName: 'Budi Santoso',
-      zoneId: 'bilik-1',
-      zoneName: 'Smart Shower — Bilik 1',
-      serviceId: 'bundle-fresh-brew',
-      serviceName: 'Paket Fresh & Brew',
+      zoneId: 'bilik-5',
+      zoneName: 'Shower Pria — Bilik L1',
+      serviceId: 'bundle-fresh-go',
+      serviceName: 'Paket Fresh & Go',
+      bookingMode: 'advance',
+      gender: 'male',
+      bookingDate: today,
+      bookingTimeSlot: '07:00',
       addons: ['Handuk Mikrofiber', 'Loker 12 Jam'],
-      drinkChoice: 'Es Kopi Susu Gula Aren',
+      instantItemChoice: 'Kopi Instan Aren Panas',
       scheduledAt: minsAgo(60 * 24),
       arrivalDeadlineAt: minsAgo(60 * 24 - 15),
       status: 'completed',
-      basePrice: 65000,
+      basePrice: 60000,
+      dynamicAdjustmentPercent: 0,
+      dynamicAdjustmentAmount: 0,
       discountPercent: 0,
       discountAmount: 0,
       finalPrice: 0,
       paidWithFreshPass: true,
       paymentMethod: 'freshpass',
-      qrPayload: 'FRESHHUB|FH-2026-8812|bilik-1|LOCKER-A12',
+      qrPayload: 'FRESHHUB|FH-2026-8812|bilik-5|LOCKER-A12',
       qrDataUrl: '',
       guaranteeCreditIssued: false,
       createdAt: minsAgo(60 * 24 + 10),
-    },
-    {
-      id: 'bk-active-01',
-      code: 'FH-2026-9045',
-      userId: 'user-budi',
-      userName: 'Budi Santoso',
-      zoneId: 'bilik-4',
-      zoneName: 'Smart Shower — Bilik 4',
-      serviceId: 'bundle-fresh-brew',
-      serviceName: 'Paket Fresh & Brew',
-      addons: ['Handuk Mikrofiber', 'Loker 12 Jam'],
-      drinkChoice: 'Iced Americano',
-      scheduledAt: minsAhead(10),
-      arrivalDeadlineAt: minsAhead(25),
-      status: 'confirmed',
-      basePrice: 65000,
-      discountPercent: 0,
-      discountAmount: 0,
-      finalPrice: 65000,
-      paidWithFreshPass: false,
-      paymentMethod: 'qris',
-      qrPayload: 'FRESHHUB|FH-2026-9045|bilik-4|LOCKER-B07',
-      qrDataUrl: '',
-      guaranteeCreditIssued: false,
-      createdAt: minsAgo(6),
     },
   ];
 
@@ -653,6 +750,7 @@ function createInitialDb(): FreshHubDb {
     aiLogs,
     bookings,
     manualFallback: false,
+    crowdOverridePercent: null,
   };
 }
 
@@ -674,6 +772,35 @@ class FreshHubStore {
     this.initialized = true;
   }
 
+  // Ensures valid HMAC-signed users remain resolvable across serverless cold starts
+  resolveUserFromClaims(claims: SessionClaims): PublicUser | null {
+    const existing = this.db.users.find((u) => u.id === claims.userId);
+    if (existing) return toPublicUser(existing);
+
+    // Re-hydrate safely only for verified signed claims (customer or seeded admin email)
+    if (claims.email) {
+      const recreated: StoredUser = {
+        id: claims.userId,
+        name: claims.name ?? claims.email.split('@')[0],
+        email: claims.email,
+        role: claims.role,
+        freshPassActive: false,
+        freshPassQuotaRemaining: 0,
+        freshPassQuotaTotal: 0,
+        freshPassExpiresAt: null,
+        streakDays: 1,
+        points: 100,
+        walletBalance: 0,
+        createdAt: new Date().toISOString(),
+        passwordHash: '',
+        passwordSalt: '',
+      };
+      this.db.users.push(recreated);
+      return toPublicUser(recreated);
+    }
+    return null;
+  }
+
   getUserById(userId: string): PublicUser | null {
     const user = this.db.users.find((u) => u.id === userId);
     return user ? toPublicUser(user) : null;
@@ -682,9 +809,10 @@ class FreshHubStore {
   authenticate(email: string, password: string): { user: PublicUser; token: string } | null {
     const normalized = email.trim().toLowerCase();
     const user = this.db.users.find((u) => u.email.toLowerCase() === normalized);
-    if (!user) return null;
+    if (!user || !user.passwordHash) return null;
     if (!verifyPassword(password, user.passwordHash, user.passwordSalt)) return null;
-    return { user: toPublicUser(user), token: signSessionToken(user.id, user.role) };
+    const pub = toPublicUser(user);
+    return { user: pub, token: signSessionToken(pub) };
   }
 
   register(name: string, email: string, password: string): { user: PublicUser; token: string } {
@@ -717,7 +845,86 @@ class FreshHubStore {
       'autonomous',
       created.id,
     );
-    return { user: toPublicUser(created), token: signSessionToken(created.id, created.role) };
+    const pub = toPublicUser(created);
+    return { user: pub, token: signSessionToken(pub) };
+  }
+
+  computeDemandPricing(bookingDate?: string): DemandPricingSnapshot {
+    const showers = this.db.zones.filter((z) => z.kind === 'shower');
+    const occupied = showers.filter((s) => s.status === 'occupied').length;
+    const cleaning = showers.filter((s) => s.status === 'cleaning').length;
+    const targetDate = bookingDate || todayDateString();
+    const activeDateBookings = this.db.bookings.filter(
+      (b) => b.bookingDate === targetDate && b.status !== 'cancelled' && b.status !== 'completed',
+    ).length;
+
+    const liveRatio = (occupied + cleaning * 0.65) / Math.max(1, showers.length);
+    const bookingPressure = Math.min(0.35, activeDateBookings * 0.08);
+    const rawCrowd =
+      this.db.crowdOverridePercent !== null
+        ? this.db.crowdOverridePercent
+        : Math.min(100, Math.round((liveRatio * 0.8 + bookingPressure) * 100));
+
+    let tier: DemandPricingSnapshot['tier'] = 'normal';
+    let tierLabel = 'Normal';
+    let adjustmentPercent = 0;
+
+    if (rawCrowd < 30) {
+      tier = 'sepi';
+      tierLabel = 'Sepi (Hemat)';
+      adjustmentPercent = -20;
+    } else if (rawCrowd < 45) {
+      tier = 'sepi';
+      tierLabel = 'Agak Sepi (Diskon)';
+      adjustmentPercent = -10;
+    } else if (rawCrowd < 65) {
+      tier = 'normal';
+      tierLabel = 'Normal';
+      adjustmentPercent = 0;
+    } else if (rawCrowd < 85) {
+      tier = 'ramai';
+      tierLabel = 'Ramai (Penyesuaian)';
+      adjustmentPercent = 15;
+    } else {
+      tier = 'puncak';
+      tierLabel = 'Sangat Ramai (Puncak)';
+      adjustmentPercent = MAX_SURGE_PERCENT;
+    }
+
+    const multiplier = Number((1 + adjustmentPercent / 100).toFixed(2));
+    const effectiveShowerPrice = Math.round((BASE_SHOWER_PRICE * multiplier) / 500) * 500;
+
+    return {
+      crowdPercent: rawCrowd,
+      tier,
+      tierLabel,
+      adjustmentPercent,
+      multiplier,
+      effectiveShowerPrice,
+      baseShowerPrice: BASE_SHOWER_PRICE,
+      activeDateBookings,
+      formulaNote:
+        adjustmentPercent < 0
+          ? `Okupansi ${rawCrowd}% (sepi) → harga turun ${Math.abs(adjustmentPercent)}% otomatis.`
+          : adjustmentPercent > 0
+            ? `Okupansi ${rawCrowd}% (ramai) → penyesuaian +${adjustmentPercent}% otomatis (Member FreshPass bebas kenaikan).`
+            : `Okupansi ${rawCrowd}% (seimbang) → harga dasar standar berlaku.`,
+    };
+  }
+
+  setCrowdOverride(percent: number | null, adminUser: PublicUser): DemandPricingSnapshot {
+    this.db.crowdOverridePercent =
+      percent === null ? null : Math.max(0, Math.min(100, Math.round(percent)));
+    const dp = this.computeDemandPricing();
+    this.addLog(
+      'Harga & Retensi',
+      percent === null
+        ? 'Algoritma harga kembali ke sensor okupansi real-time'
+        : `Simulasi tingkat keramaian disetel ${this.db.crowdOverridePercent}% oleh ${adminUser.name}`,
+      dp.formulaNote,
+      'autonomous',
+    );
+    return dp;
   }
 
   addLog(
@@ -787,6 +994,11 @@ class FreshHubStore {
     const showersAvailable = showers.filter((z) => z.status === 'available').length;
     const showersCleaning = showers.filter((z) => z.status === 'cleaning').length;
     const showersOccupied = showers.filter((z) => z.status === 'occupied').length;
+    const advanceBoothsTotal = showers.filter((z) => z.bookingMode === 'advance').length;
+    const walkinBoothsTotal = showers.filter((z) => z.bookingMode === 'walkin').length;
+    const femaleAvailable = showers.filter((z) => z.gender === 'female' && z.status === 'available').length;
+    const maleAvailable = showers.filter((z) => z.gender === 'male' && z.status === 'available').length;
+
     const otwCount = showers.filter((z) => z.otwActive).length;
     const predictedWaitMinutes =
       showersAvailable > 0 ? 0 : Math.min(...showers.map((s) => Math.max(2, s.waitMinutes)));
@@ -810,6 +1022,7 @@ class FreshHubStore {
       restockDrafts: this.db.restockDrafts,
       pricingProposals: this.db.pricingProposals,
       activeDiscount: this.getActiveDiscount(),
+      demandPricing: this.computeDemandPricing(),
       tickets: this.db.tickets,
       aiLogs: this.db.aiLogs.slice(0, 45),
       bookings: visibleBookings,
@@ -819,6 +1032,10 @@ class FreshHubStore {
         showersAvailable,
         showersCleaning,
         showersOccupied,
+        advanceBoothsTotal,
+        walkinBoothsTotal,
+        femaleAvailable,
+        maleAvailable,
         predictedWaitMinutes,
         noShowRiskPercent,
         pendingApprovals,
@@ -839,73 +1056,135 @@ class FreshHubStore {
     userId: string;
     serviceId: string;
     zoneId?: string;
+    bookingMode?: BookingMode;
+    gender?: ShowerGender;
+    bookingDate?: string;
+    bookingTimeSlot?: string;
     addons?: string[];
-    drinkChoice?: string;
+    instantItemChoice?: string;
     paymentMethod: 'qris' | 'freshpass' | 'wallet';
     notes?: string;
   }): Promise<BookingRecord> {
     const user = this.db.users.find((u) => u.id === params.userId);
-    if (!user) throw new Error('Pengguna tidak ditemukan.');
+    if (!user) throw new Error('Sesi pengguna perlu dimuat ulang. Silakan login kembali.');
 
     const service = this.getService(params.serviceId);
-    if (!service) throw new Error('Layanan tidak valid.');
+    if (!service) throw new Error('Layanan tidak ditemukan di katalog.');
 
-    // Auto-select available shower when booking a shower/bundle
+    const isShowerBooking = service.category === 'shower' || service.category === 'bundle';
+    const mode: BookingMode = isShowerBooking ? (params.bookingMode ?? 'walkin') : 'walkin';
+    const bookingDate = params.bookingDate || todayDateString();
+    const bookingTimeSlot =
+      mode === 'advance' ? params.bookingTimeSlot || '08:00' : 'Sekarang (Walk-in)';
+
+    // Resolve zone strictly obeying 50/50 split (advance vs walkin) and separated gender
     let targetZone: HubZone | undefined;
-    if (params.zoneId) {
-      targetZone = this.db.zones.find((z) => z.id === params.zoneId);
-    }
-    if (!targetZone && (service.category === 'shower' || service.category === 'bundle')) {
-      targetZone = this.db.zones.find((z) => z.kind === 'shower' && z.status === 'available');
-    }
-    if (!targetZone && service.category === 'brew') {
-      targetZone = this.db.zones.find((z) => z.id === 'brew-bar');
-    }
-    if (!targetZone) {
-      targetZone = this.db.zones.find((z) => z.id === 'smart-locker') ?? this.db.zones[0];
-    }
 
-    if (
-      targetZone.kind === 'shower' &&
-      (service.category === 'shower' || service.category === 'bundle') &&
-      targetZone.status !== 'available'
-    ) {
-      const alt = this.db.zones.find((z) => z.kind === 'shower' && z.status === 'available');
-      if (!alt) {
-        throw new Error(
-          `${targetZone.shortLabel} sedang ${targetZone.status === 'cleaning' ? 'dibersihkan' : 'terisi'} dan semua bilik penuh.`,
+    if (isShowerBooking) {
+      const showers = this.db.zones.filter((z) => z.kind === 'shower');
+      if (params.zoneId) {
+        const requested = showers.find((z) => z.id === params.zoneId);
+        if (requested) {
+          if (requested.bookingMode !== mode) {
+            throw new Error(
+              mode === 'advance'
+                ? `${requested.shortLabel} khusus pesan langsung di tempat (Walk-In). Pilih bilik bertanda Booking Jauh Hari (P1, P2, L1, atau L2).`
+                : `${requested.shortLabel} khusus kuota Booking Jauh Hari. Pilih bilik Walk-In (P3, P4, L3, atau L4) atau ubah mode ke Booking Jauh Hari.`,
+            );
+          }
+          if (mode === 'walkin' && requested.status !== 'available') {
+            const alt = showers.find(
+              (z) =>
+                z.bookingMode === 'walkin' &&
+                z.status === 'available' &&
+                (!params.gender || z.gender === params.gender),
+            );
+            targetZone = alt ?? undefined;
+          } else {
+            targetZone = requested;
+          }
+        }
+      }
+
+      if (!targetZone) {
+        targetZone = showers.find(
+          (z) =>
+            z.bookingMode === mode &&
+            (!params.gender || z.gender === params.gender) &&
+            (mode === 'advance' || z.status === 'available'),
         );
       }
-      targetZone = alt;
+      if (!targetZone && mode === 'advance') {
+        targetZone = showers.find((z) => z.bookingMode === 'advance');
+      }
+      if (!targetZone) {
+        throw new Error(
+          mode === 'walkin'
+            ? 'Semua bilik Walk-In sedang terisi/dibersihkan. Coba pilih tanggal pada Booking Jauh Hari (50% kuota reservasi).'
+            : 'Slot Booking Jauh Hari untuk tanggal tersebut belum tersedia.',
+        );
+      }
+
+      // Check date+slot collision only for advance bookings
+      if (mode === 'advance') {
+        const clash = this.db.bookings.some(
+          (b) =>
+            b.zoneId === targetZone!.id &&
+            b.bookingMode === 'advance' &&
+            b.bookingDate === bookingDate &&
+            b.bookingTimeSlot === bookingTimeSlot &&
+            b.status !== 'cancelled' &&
+            b.status !== 'completed',
+        );
+        if (clash) {
+          throw new Error(
+            `${targetZone.shortLabel} sudah dipesan pada ${bookingDate} jam ${bookingTimeSlot}. Silakan pilih jam atau bilik lain.`,
+          );
+        }
+      }
+    } else if (service.category === 'vending') {
+      targetZone = this.db.zones.find((z) => z.id === 'vending-station') ?? this.db.zones[0];
+    } else {
+      targetZone = this.db.zones.find((z) => z.id === 'smart-locker') ?? this.db.zones[0];
     }
 
     const addonItems = (params.addons ?? [])
       .map((id) => this.getService(id))
-      .filter((x): x is ServiceCatalogItem => Boolean(x));
+      .filter((x): x is ServiceCatalogItem => x !== null)
+      .filter((x) => x.id !== service.id);
 
     const addonTotal = addonItems.reduce((sum, a) => sum + a.price, 0);
     const basePrice = service.price + addonTotal;
 
+    // Algorithmic Demand Pricing (more crowded => pricier, quieter => cheaper)
+    const demand = this.computeDemandPricing(bookingDate);
+    let dynamicAdjustmentPercent = service.eligibleForDynamicPricing ? demand.adjustmentPercent : 0;
+    // Member FreshPass protection: never charged surge pricing!
+    if (user.freshPassActive && dynamicAdjustmentPercent > 0) {
+      dynamicAdjustmentPercent = 0;
+    }
+    const dynamicAdjustmentAmount = Math.round(
+      (service.price * dynamicAdjustmentPercent) / 100 / 500,
+    ) * 500;
+
+    // Extra approved admin promo discount (capped <= 20%)
     const activeDiscount = this.getActiveDiscount();
     const discountPercent =
-      activeDiscount && service.eligibleForDiscount
+      activeDiscount && service.eligibleForDynamicPricing
         ? Math.min(MAX_DYNAMIC_DISCOUNT_PERCENT, activeDiscount.discountPercent)
         : 0;
     const discountAmount = Math.round((service.price * discountPercent) / 100);
-    let finalPrice = Math.max(0, basePrice - discountAmount);
+
+    let finalPrice = Math.max(0, basePrice + dynamicAdjustmentAmount - discountAmount);
     let paidWithFreshPass = false;
 
     if (params.paymentMethod === 'freshpass') {
-      if (
-        !user.freshPassActive ||
-        user.freshPassQuotaRemaining <= 0 ||
-        (service.category !== 'shower' && service.category !== 'bundle')
-      ) {
-        throw new Error('Kuota FreshPass tidak mencukupi atau layanan tidak termasuk langganan.');
+      if (!user.freshPassActive || user.freshPassQuotaRemaining <= 0 || !isShowerBooking) {
+        throw new Error('Kuota Member FreshPass tidak mencukupi atau tidak berlaku untuk layanan ini.');
       }
       user.freshPassQuotaRemaining -= 1;
       paidWithFreshPass = true;
-      finalPrice = 0;
+      finalPrice = addonTotal; // paid extras if any are separate
     } else if (params.paymentMethod === 'wallet') {
       if (user.walletBalance < finalPrice) {
         throw new Error('Saldo kredit FreshHub tidak mencukupi. Pilih QRIS atau FreshPass.');
@@ -922,8 +1201,13 @@ class FreshHubStore {
 
     const code = `FH-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const lockerSlot = `L-${String.fromCharCode(65 + Math.floor(Math.random() * 3))}${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}`;
-    const qrPayload = `FRESHHUB|${code}|${targetZone.id}|${lockerSlot}|${finalPrice}`;
+    const qrPayload = `FRESHHUB|${code}|${targetZone.id}|${bookingDate}|${bookingTimeSlot}|${lockerSlot}`;
     const qrDataUrl = await generateQrDataUrl(qrPayload);
+
+    const scheduledIso =
+      mode === 'advance'
+        ? new Date(`${bookingDate}T${bookingTimeSlot}:00+07:00`).toISOString()
+        : new Date(Date.now() + 10 * 60000).toISOString();
 
     const booking: BookingRecord = {
       id: makeId('bk'),
@@ -934,16 +1218,22 @@ class FreshHubStore {
       zoneName: targetZone.name,
       serviceId: service.id,
       serviceName: service.name,
+      bookingMode: mode,
+      gender: targetZone.gender,
+      bookingDate,
+      bookingTimeSlot,
       addons: addonItems.map((a) => a.name),
-      drinkChoice:
-        params.drinkChoice ??
-        (service.category === 'bundle' || service.category === 'brew'
-          ? 'Es Kopi Susu Gula Aren'
+      instantItemChoice:
+        params.instantItemChoice ??
+        (service.category === 'bundle' || service.category === 'vending'
+          ? 'Kopi Instan Aren Panas'
           : undefined),
-      scheduledAt: new Date(Date.now() + 10 * 60000).toISOString(),
-      arrivalDeadlineAt: new Date(Date.now() + 25 * 60000).toISOString(),
+      scheduledAt: scheduledIso,
+      arrivalDeadlineAt: new Date(new Date(scheduledIso).getTime() + 15 * 60000).toISOString(),
       status: 'confirmed',
       basePrice,
+      dynamicAdjustmentPercent,
+      dynamicAdjustmentAmount,
       discountPercent,
       discountAmount,
       finalPrice,
@@ -960,30 +1250,25 @@ class FreshHubStore {
     user.points += paidWithFreshPass ? 80 : 120;
     if (user.streakDays === 0) user.streakDays = 1;
 
-    if (targetZone.kind === 'shower' && (service.category === 'shower' || service.category === 'bundle')) {
+    // Only immediately occupy live booth if walk-in for right now!
+    if (isShowerBooking && mode === 'walkin') {
       targetZone.status = 'occupied';
       targetZone.waitMinutes = 15;
       targetZone.currentBookingId = booking.id;
       targetZone.currentUserName = user.name;
     }
 
-    if (
-      (service.category === 'bundle' || addonItems.some((a) => a.id === 'addon-locker')) &&
-      this.db.zones.find((z) => z.id === 'smart-locker')
-    ) {
-      const locker = this.db.zones.find((z) => z.id === 'smart-locker')!;
-      locker.lockerAvailable = Math.max(0, (locker.lockerAvailable ?? 24) - 1);
-      locker.capacityLabel = `${locker.lockerAvailable} / ${locker.lockerTotal ?? 36} loker tersedia`;
+    if (service.category === 'bundle' || addonItems.some((a) => a.id === 'addon-locker')) {
+      const locker = this.db.zones.find((z) => z.id === 'smart-locker');
+      if (locker) {
+        locker.lockerAvailable = Math.max(0, (locker.lockerAvailable ?? 24) - 1);
+        locker.capacityLabel = `${locker.lockerAvailable} / ${locker.lockerTotal ?? 36} loker tersedia`;
+      }
     }
 
-    if (service.category === 'bundle' || service.category === 'brew') {
-      const brew = this.db.zones.find((z) => z.id === 'brew-bar');
-      if (brew) {
-        brew.queueCount = (brew.queueCount ?? 0) + 1;
-        brew.capacityLabel = `${brew.queueCount} antrean · racik ±${brew.drinkPrepMinutes ?? 3} mnt`;
-      }
-      const coffee = this.db.inventory.find((i) => i.id === 'inv-coffee');
-      if (coffee) coffee.stock = Math.max(0, Number((coffee.stock - 0.1).toFixed(2)));
+    if (service.category === 'bundle' || service.category === 'vending') {
+      const vend = this.db.inventory.find((i) => i.id === 'inv-vending');
+      if (vend) vend.stock = Math.max(0, vend.stock - 1);
     }
 
     if (service.category === 'bundle' || addonItems.some((a) => a.id === 'addon-towel')) {
@@ -991,10 +1276,15 @@ class FreshHubStore {
       if (towel) towel.stock = Math.max(0, towel.stock - 1);
     }
 
+    if (addonItems.some((a) => a.id === 'addon-oral-care')) {
+      const oral = this.db.inventory.find((i) => i.id === 'inv-oral');
+      if (oral) oral.stock = Math.max(0, oral.stock - 1);
+    }
+
     this.addLog(
       'Concierge',
-      `Booking ${code} dibuat (${targetZone.shortLabel})`,
-      `${user.name} memesan ${service.name} via ${params.paymentMethod.toUpperCase()}${discountPercent ? ` (diskon dinamis ${discountPercent}%)` : ''}. Kode QR akses diterbitkan.`,
+      `Booking ${code} (${mode === 'advance' ? `${bookingDate} ${bookingTimeSlot}` : 'Walk-in'}) · ${targetZone.shortLabel}`,
+      `${user.name} memesan ${service.name}. Penyesuaian keramaian: ${dynamicAdjustmentPercent >= 0 ? `+${dynamicAdjustmentPercent}` : dynamicAdjustmentPercent}%. QR akses diterbitkan.`,
       'autonomous',
       booking.id,
       'delegate_concierge_booking',
@@ -1013,8 +1303,8 @@ class FreshHubStore {
     user.points += 250;
     this.addLog(
       'Concierge',
-      `Aktivasi FreshPass untuk ${user.name}`,
-      'Kuota 8x mandi/bulan, handuk, loker 12 jam, dan prioritas slot diaktifkan (Rp399.000/bulan).',
+      `Aktivasi Member FreshPass untuk ${user.name}`,
+      'Kuota 8x mandi/bulan, gratis handuk & loker, bebas surge pricing jam ramai diaktifkan.',
       'autonomous',
       user.id,
     );
@@ -1031,7 +1321,10 @@ class FreshHubStore {
     }
 
     const linkedBooking = this.db.bookings.find(
-      (b) => b.zoneId === zoneId && b.status === 'confirmed' && (!user || b.userId === user.id || user.role === 'admin'),
+      (b) =>
+        b.zoneId === zoneId &&
+        b.status === 'confirmed' &&
+        (!user || b.userId === user.id || user.role === 'admin'),
     );
     if (linkedBooking) {
       linkedBooking.status = 'otw';
@@ -1040,7 +1333,7 @@ class FreshHubStore {
     this.addLog(
       'Slot & Antrean',
       `Sinkron "Saya OTW" pada ${zone.shortLabel} (ETA ${etaMinutes} mnt)`,
-      `${user?.name ?? 'Pelanggan'} mengonfirmasi kedatangan. Risiko no-show diturunkan, suhu air disiapkan 39°C, dan bar kopi diberi aba-aba racik.`,
+      `${user?.name ?? 'Pelanggan'} mengonfirmasi kedatangan. Water heater disiapkan 39°C.`,
       'autonomous',
       zone.id,
       'delegate_slot_queue_agent',
@@ -1088,7 +1381,7 @@ class FreshHubStore {
     this.addLog(
       'Kebersihan & Operasional',
       `Tiket pembersihan otomatis dibuat untuk ${zone.shortLabel}`,
-      `Sesi selesai (${actorName}). Turnaround target < 5 menit; menunggu verifikasi "Siap" oleh petugas sebelum bilik kembali Tersedia.`,
+      `Sesi selesai (${actorName}). Turnaround target < 5 menit; menunggu verifikasi "Siap" oleh petugas.`,
       'awaiting_human',
       zone.id,
       'delegate_hygiene_ops_agent',
@@ -1110,7 +1403,6 @@ class FreshHubStore {
     zone.lastCleanedAt = new Date().toISOString();
     zone.waterPressure = 'Optimal';
 
-    // Auto-resolve related SLA ticket
     for (const t of this.db.tickets) {
       if (t.status === 'open' && t.category === 'cleaning_sla' && t.summary.includes(zone.shortLabel)) {
         t.status = 'resolved';
@@ -1122,7 +1414,7 @@ class FreshHubStore {
     this.addLog(
       'Kebersihan & Operasional',
       `Verifikasi manusia: ${zone.shortLabel} kini Tersedia`,
-      `Petugas ${adminUser.name} mengonfirmasi sanitasi & handuk selesai. Status bilik dibuka untuk booking.`,
+      `Petugas ${adminUser.name} mengonfirmasi sanitasi selesai. Status bilik dibuka.`,
       'autonomous',
       zone.id,
     );
@@ -1143,7 +1435,7 @@ class FreshHubStore {
       this.addLog(
         'Slot & Antrean',
         `Jaminan Siap Saat Tiba aktif: kredit Rp10.000 ke ${owner.name}`,
-        `Bilik ${bk.zoneName} terlambat > 5 menit dari waktu tiba booking ${bk.code}. Kredit otomatis masuk ke saldo pengguna.`,
+        `Bilik ${bk.zoneName} terlambat > 5 menit dari waktu tiba booking ${bk.code}. Kredit otomatis ditambahkan.`,
         'autonomous',
         bk.id,
       );
@@ -1229,7 +1521,7 @@ class FreshHubStore {
       timeWindow: params.timeWindow,
       discountPercent: capped,
       reason: params.reason,
-      targetCategory: params.targetCategory ?? 'Smart Shower, Paket Fresh & Brew, Brew Bar',
+      targetCategory: params.targetCategory ?? 'Smart Shower, Paket Fresh & Go, Vending Instan',
       status: 'pending',
       proposedBy: 'Harga & Retensi',
       createdAt: new Date().toISOString(),
@@ -1238,7 +1530,7 @@ class FreshHubStore {
     this.addLog(
       'Harga & Retensi',
       `Usulan diskon dinamis ${capped}% (${params.timeWindow})`,
-      `${params.reason} (Batas maksimal 20% dipatuhi; menunggu persetujuan manajer).`,
+      `${params.reason} (Batas maksimal 20%; menunggu persetujuan manajer).`,
       'awaiting_human',
       proposal.id,
       'delegate_pricing_agent',
@@ -1254,7 +1546,6 @@ class FreshHubStore {
     const proposal = this.db.pricingProposals.find((p) => p.id === proposalId);
     if (!proposal) throw new Error('Usulan harga tidak ditemukan.');
     if (decision === 'approved') {
-      // Only keep one approved promo active at a time
       for (const p of this.db.pricingProposals) {
         if (p.id !== proposal.id && p.status === 'approved') {
           p.status = 'rejected';
@@ -1268,7 +1559,7 @@ class FreshHubStore {
       'Harga & Retensi',
       `Promo ${proposal.title} ${decision === 'approved' ? 'diaktifkan' : 'ditolak'} oleh ${adminUser.name}`,
       decision === 'approved'
-        ? `Diskon ${proposal.discountPercent}% kini otomatis diterapkan di katalog layanan.`
+        ? `Diskon ${proposal.discountPercent}% aktif otomatis di katalog.`
         : 'Usulan diskon ditolak oleh manajer.',
       'autonomous',
       proposal.id,
@@ -1325,8 +1616,8 @@ class FreshHubStore {
       'Orkestrator',
       enabled ? 'Mode Manual (Fallback) DIAKTIFKAN' : 'Mode AI Orkestrator DIAKTIFKAN kembali',
       enabled
-        ? `Otomasi AI dijeda oleh ${adminUser.name}. Semua kontrol dilakukan manual oleh staf.`
-        : `Agen AI kembali beroperasi di bawah batas wewenang human-in-the-loop atas izin ${adminUser.name}.`,
+        ? `Otomasi AI dijeda oleh ${adminUser.name}.`
+        : `Agen AI kembali beroperasi di bawah batas wewenang human-in-the-loop.`,
       'autonomous',
     );
     return enabled;

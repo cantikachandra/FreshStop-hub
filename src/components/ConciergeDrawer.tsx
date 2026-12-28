@@ -13,10 +13,10 @@ interface ConciergeDrawerProps {
 }
 
 const QUICK_PROMPTS = [
-  'Cek bilik kosong & prediksi antrean',
-  'Pesan Paket Fresh & Brew sekarang',
+  'Cek bilik Wanita & Pria yang kosong + harga saat ini',
+  'Pesan bilik booking jauh hari untuk besok pagi',
+  'Apa saja yang gratis vs berbayar & menu vending?',
   'Saya minta refund karena handuk habis',
-  'Usulkan promo jam sepi siang ini',
 ];
 
 export function ConciergeDrawer({
@@ -29,7 +29,7 @@ export function ConciergeDrawer({
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Halo! Saya Agen Concierge FreshHub. Saya terhubung ke 5 sub-agen operasional (Slot & Antrean, Kebersihan, Stok, Harga, dan Eskalasi Staf). Mau cek bilik kosong, booking cepat, atau lapor kendala?',
+      text: 'Halo! Saya Agen Concierge FreshHub. Saya terhubung ke 5 sub-agen operasional untuk cek bilik Wanita (P1–P4) & Pria (L1–L4), booking jauh hari (pilih tanggal), Vending & Instan, info Musholla, dan harga dinamis berbasis keramaian.',
       timestamp: new Date().toISOString(),
     },
   ]);

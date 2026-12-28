@@ -232,6 +232,10 @@ export function AdminDashboardModal({
                           {statusLabelId(booth.status)}
                         </span>
                       </div>
+                      <p className="mt-0.5 text-[11px] font-medium text-[#0284C7] dark:text-[#38BDF8]">
+                        {booth.gender === 'female' ? 'Wanita' : 'Pria'} ·{' '}
+                        {booth.bookingMode === 'advance' ? 'Booking Tanggal' : 'Walk-In'}
+                      </p>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {booth.status === 'occupied'
                           ? `Pengguna: ${booth.currentUserName ?? 'Pelanggan'}`
@@ -382,6 +386,55 @@ export function AdminDashboardModal({
               </div>
 
               <div className="space-y-4">
+                <div className="rounded-xl border border-sky-200 bg-sky-50/75 p-4 dark:border-sky-800 dark:bg-sky-950/40">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold">Algoritma Harga Keramaian (Live)</h3>
+                      <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                        {hubState.demandPricing.formulaNote}
+                      </p>
+                    </div>
+                    <span className="font-mono-num text-lg font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                      {hubState.demandPricing.adjustmentPercent > 0
+                        ? `+${hubState.demandPricing.adjustmentPercent}%`
+                        : `${hubState.demandPricing.adjustmentPercent}%`}
+                    </span>
+                  </div>
+                  <p className="font-mono-num mt-2 text-xs text-slate-700 dark:text-slate-200">
+                    Okupansi: <strong>{hubState.demandPricing.crowdPercent}%</strong> ({hubState.demandPricing.tierLabel}) · Smart Shower:{' '}
+                    <strong>{formatRupiah(hubState.demandPricing.effectiveShowerPrice)}</strong>
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ['Otomatis', null],
+                        ['Sepi 20%', 20],
+                        ['Normal 55%', 55],
+                        ['Ramai 78%', 78],
+                        ['Puncak 92%', 92],
+                      ] as Array<[string, number | null]>
+                    ).map(([label, val]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        disabled={busyKey === `crowd-${label}`}
+                        onClick={() =>
+                          runAction(
+                            `crowd-${label}`,
+                            async () => (await api.adminSetCrowdOverride(val)).state,
+                            val === null
+                              ? 'Algoritma harga dikembalikan ke sensor okupansi real-time.'
+                              : `Simulasi keramaian disetel ke ${val}% — harga katalog otomatis disesuaikan.`,
+                          )
+                        }
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0F294A] hover:border-[#0284C7] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <h3 className="text-base font-bold">Usulan Diskon Dinamis (Batas Maks 20%)</h3>
                 <div className="space-y-2.5">
                   {hubState.pricingProposals.map((prc) => (

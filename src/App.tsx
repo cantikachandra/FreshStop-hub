@@ -25,7 +25,9 @@ const CAMERA_BUTTONS: Array<{ key: CameraPresetKey; label: string }> = [
   { key: 'overview', label: 'Overview' },
   { key: 'shower', label: 'Shower' },
   { key: 'locker', label: 'Loker' },
-  { key: 'brewbar', label: 'Brew Bar' },
+  { key: 'vending', label: 'Vending' },
+  { key: 'prayer', label: 'Musholla' },
+  { key: 'waiting', label: 'Tunggu' },
 ];
 
 export default function App() {
@@ -266,9 +268,9 @@ export default function App() {
             Lari dulu, ngantor tetap segar.
           </p>
           <p className="font-mono-num mt-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
-            {hubState.summary.showersAvailable}/8 Bilik Siap
+            {hubState.summary.showersAvailable}/8 Siap (P:{hubState.summary.femaleAvailable} · L:{hubState.summary.maleAvailable})
             <span className="mx-1.5 text-slate-400">·</span>
-            Tunggu ±{hubState.summary.predictedWaitMinutes} mnt
+            Keramaian {hubState.demandPricing.crowdPercent}% ({hubState.demandPricing.adjustmentPercent > 0 ? `+${hubState.demandPricing.adjustmentPercent}` : hubState.demandPricing.adjustmentPercent}%)
             {hubState.manualFallback && (
               <>
                 <span className="mx-1.5 text-slate-400">·</span>
@@ -277,7 +279,7 @@ export default function App() {
             )}
           </p>
           <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-            Klik bilik atau zona pada model 3D untuk booking &amp; sinkron OTW.
+            50% booking jauh hari (P1/P2/L1/L2) · 50% walk-in · Sabun &amp; sampo gratis.
           </p>
         </div>
       )}
@@ -463,6 +465,7 @@ export default function App() {
             services={hubState.services}
             zones={hubState.zones}
             activeDiscount={hubState.activeDiscount}
+            demandPricing={hubState.demandPricing}
             user={user}
             initialZone={bookingInitialZone}
             onClose={() => setActiveModal('none')}

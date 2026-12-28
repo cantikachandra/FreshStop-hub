@@ -31,7 +31,7 @@ function getRequestUser(req: express.Request): PublicUser | null {
   if (!token) return null;
   const verified = verifySessionToken(token);
   if (!verified) return null;
-  return store.getUserById(verified.userId);
+  return store.resolveUserFromClaims(verified);
 }
 
 function isHttpsRequest(req: express.Request): boolean {
@@ -162,6 +162,13 @@ export function createApiApp(): express.Express {
     res.json(store.getSnapshot(user));
   });
 
+  app.get('/api/hub/pricing-preview', (req, res) => {
+    const dateParam = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
+      ? req.query.date
+      : undefined;
+    res.json({ demandPricing: store.computeDemandPricing(dateParam) });
+  });
+
   // --- BOOKINGS & OTW ---
   app.post('/api/bookings', requireAuth, async (req, res) => {
     const user = res.locals.user as PublicUser;
@@ -169,8 +176,12 @@ export function createApiApp(): express.Express {
       .object({
         serviceId: z.string().min(1),
         zoneId: z.string().optional(),
+        bookingMode: z.enum(['advance', 'walkin']).optional(),
+        gender: z.enum(['female', 'male']).optional(),
+        bookingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        bookingTimeSlot: z.string().max(32).optional(),
         addons: z.array(z.string()).optional(),
-        drinkChoice: z.string().max(80).optional(),
+        instantItemChoice: z.string().max(80).optional(),
         paymentMethod: z.enum(['qris', 'freshpass', 'wallet']),
         notes: z.string().max(240).optional(),
       })
@@ -184,7 +195,7 @@ export function createApiApp(): express.Express {
         userId: user.id,
         ...parsed.data,
       });
-      const updatedUser = store.getUserById(user.id);
+      const updatedUser = store.getUserById(user.id) ?? user;
       res.status(201).json({ booking, user: updatedUser, state: store.getSnapshot(updatedUser) });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Booking gagal dibuat.' });
@@ -315,6 +326,19 @@ export function createApiApp(): express.Express {
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Gagal menyelesaikan tiket.' });
     }
+  });
+
+  app.post('/api/admin/pricing/crowd-override', requireAdmin, (req, res) => {
+    const admin = res.locals.user as PublicUser;
+    const parsed = z
+      .object({ percent: z.number().min(0).max(100).nullable() })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Persentase keramaian harus 0–100 atau null.' });
+      return;
+    }
+    const demandPricing = store.setCrowdOverride(parsed.data.percent, admin);
+    res.json({ demandPricing, state: store.getSnapshot(admin) });
   });
 
   app.post('/api/admin/manual-fallback', requireAdmin, (req, res) => {

@@ -162,7 +162,7 @@ export function CustomerProfileModal({
                   : 'Aktifkan FreshPass (8x Mandi / Bulan)'}
               </h3>
               <p className="mt-1 text-xs text-sky-100/85">
-                Termasuk handuk mikrofiber UV, Smart Locker 12 jam, dan prioritas slot saat jam ramai.
+                Termasuk handuk mikrofiber UV, Smart Locker 12 jam, bebas kenaikan harga jam ramai, dan prioritas booking jauh hari.
               </p>
             </div>
             {!user.freshPassActive && (
@@ -212,7 +212,7 @@ export function CustomerProfileModal({
 
             {bookings.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white/70 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
-                Belum ada riwayat booking. Pesan Smart Shower atau Paket Fresh &amp; Brew pertama Anda.
+                Belum ada riwayat booking. Pesan Smart Shower atau Paket Fresh &amp; Go pertama Anda.
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -231,15 +231,15 @@ export function CustomerProfileModal({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="font-mono-num text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-                            {bk.code} · {bk.status === 'completed' ? 'Selesai' : bk.status === 'otw' ? 'Sedang OTW' : 'Terkonfirmasi'}
+                            {bk.code} · {bk.bookingMode === 'advance' ? 'Booking Tanggal' : 'Walk-In'} · {bk.status === 'completed' ? 'Selesai' : bk.status === 'otw' ? 'Sedang OTW' : 'Terkonfirmasi'}
                           </p>
                           <h4 className="text-sm font-bold">{bk.serviceName}</h4>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {bk.zoneName} · {formatTimeShort(bk.createdAt)}
+                            {bk.zoneName} · {bk.bookingDate} {bk.bookingTimeSlot} · Dibuat {formatTimeShort(bk.createdAt)}
                           </p>
                         </div>
                         <span className="font-mono-num text-sm font-bold">
-                          {bk.paidWithFreshPass ? 'FreshPass' : formatRupiah(bk.finalPrice)}
+                          {bk.paidWithFreshPass && bk.finalPrice === 0 ? 'FreshPass' : formatRupiah(bk.finalPrice)}
                         </span>
                       </div>
 

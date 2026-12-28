@@ -26,7 +26,7 @@ const ORCHESTRATOR_TOOLS = [
     type: 'function' as const,
     name: 'delegate_slot_queue_agent',
     description:
-      'Sub-Agen Slot & Antrean: memeriksa ketersediaan real-time 8 bilik Smart Shower, loker digital, Brew Bar, prediksi waktu tunggu, dan risiko no-show. Bisa juga mengaktifkan sinkronisasi "Saya OTW".',
+      'Sub-Agen Slot & Antrean: memeriksa ketersediaan real-time 8 bilik Smart Shower (terpisah Wanita P1–P4 & Pria L1–L4, 50% booking jauh hari / 50% walk-in), loker digital, Vending Machine & Instan, Musholla, Kursi Tunggu, dan harga dinamis berbasis keramaian. Bisa mengaktifkan "Saya OTW".',
     parameters: {
       type: 'object',
       properties: {
@@ -43,6 +43,10 @@ const ORCHESTRATOR_TOOLS = [
           type: 'number',
           description: 'Estimasi menit kedatangan pengguna saat OTW (default 8).',
         },
+        bookingDate: {
+          type: 'string',
+          description: 'Opsional tanggal format YYYY-MM-DD untuk melihat estimasi harga dinamis.',
+        },
       },
       required: ['action'],
     },
@@ -51,7 +55,7 @@ const ORCHESTRATOR_TOOLS = [
     type: 'function' as const,
     name: 'delegate_concierge_booking',
     description:
-      'Sub-Agen Concierge: membuat booking baru untuk pelanggan yang sudah login atau menjadwal ulang booking yang ada.',
+      'Sub-Agen Concierge: membuat booking baru (Walk-in atau Booking Jauh Hari pilih tanggal pada bilik P1/P2/L1/L2) untuk pelanggan yang sudah login atau menjadwal ulang booking yang ada.',
     parameters: {
       type: 'object',
       properties: {
@@ -64,8 +68,11 @@ const ORCHESTRATOR_TOOLS = [
           type: 'string',
           enum: [
             'shower-15',
-            'bundle-fresh-brew',
-            'brew-bar-item',
+            'bundle-fresh-go',
+            'vending-instant',
+            'addon-towel',
+            'addon-hairdryer',
+            'addon-oral-care',
             'addon-locker',
             'shoe-care',
           ],
@@ -73,11 +80,29 @@ const ORCHESTRATOR_TOOLS = [
         },
         zoneId: {
           type: 'string',
-          description: 'Opsional ID bilik seperti bilik-1 sampai bilik-8.',
+          description: 'Opsional ID bilik: bilik-1/2 (Wanita advance), bilik-3/4 (Wanita walkin), bilik-5/6 (Pria advance), bilik-7/8 (Pria walkin).',
         },
-        drinkChoice: {
+        bookingMode: {
           type: 'string',
-          description: 'Pilihan minuman Brew Bar bila memesan paket Fresh & Brew atau Brew Bar.',
+          enum: ['walkin', 'advance'],
+          description: 'walkin untuk langsung di tempat (50% bilik), advance untuk booking jauh hari dengan pilih tanggal (50% bilik).',
+        },
+        gender: {
+          type: 'string',
+          enum: ['female', 'male'],
+          description: 'Pilihan sayap kamar mandi: female (Wanita) atau male (Pria).',
+        },
+        bookingDate: {
+          type: 'string',
+          description: 'Tanggal booking format YYYY-MM-DD (wajib untuk mode advance).',
+        },
+        bookingTimeSlot: {
+          type: 'string',
+          description: 'Jam slot booking misal 06:00, 07:00, 08:00, 10:00, 12:00, 15:00, 17:00, 19:00, 21:00.',
+        },
+        instantItemChoice: {
+          type: 'string',
+          description: 'Pilihan item vending/instan bila memesan Paket Fresh & Go atau Vending Instan.',
         },
         paymentMethod: {
           type: 'string',
@@ -122,7 +147,7 @@ const ORCHESTRATOR_TOOLS = [
     type: 'function' as const,
     name: 'delegate_inventory_agent',
     description:
-      'Sub-Agen Stok & Pasok: memeriksa stok handuk, sabun, sandal, dan bahan Brew Bar secara real-time, lalu membuat draf rekomendasi restock untuk disetujui supervisor.',
+      'Sub-Agen Stok & Pasok: memeriksa stok handuk, sabun/sampo (gratis), odol & sikat gigi, hairdryer, sandal/sepatu, dan item Vending Machine & Instan secara real-time, lalu membuat draf rekomendasi restock untuk disetujui supervisor.',
     parameters: {
       type: 'object',
       properties: {
@@ -132,7 +157,7 @@ const ORCHESTRATOR_TOOLS = [
         },
         itemId: {
           type: 'string',
-          description: 'ID item seperti inv-towel, inv-coffee, inv-sandal, inv-soap, inv-oatmilk.',
+          description: 'ID item seperti inv-towel, inv-soap, inv-oral, inv-hairdryer, inv-sandal, inv-vending.',
         },
         suggestedQty: {
           type: 'number',
@@ -213,9 +238,11 @@ function buildSystemInstruction(user: PublicUser | null): string {
     'Anda adalah Agen Orkestrator Multi-Agen FreshHub ("Refresh. Recharge. Go! — Lari dulu, ngantor tetap segar.").',
     'Selalu balas dalam Bahasa Indonesia yang ramah, ringkas, jelas, dan rapi.',
     userLine,
-    'KATALOG HARGA RESMI: Smart Shower 15 menit Rp35.000 | Add-on Handuk Rp10.000 | Loker 12 jam Rp10.000 | Paket Fresh & Brew Rp65.000 | FreshPass Rp399.000/bulan (8x mandi, handuk, loker, prioritas slot) | Brew Bar Rp22.000 | Sandal & Shoe Care Rp15.000.',
+    'KATALOG HARGA & FASILITAS RESMI: Smart Shower 15 menit Rp35.000 (harga dasar, water heater digital) | Sabun & Sampo Organik: GRATIS | Handuk Rp10.000 (berbayar) | Hairdryer Ionic Rp8.000 (berbayar) | Odol & Sikat Gigi Rp7.000 (berbayar) | Sandal/Sepatu & Shoe Care Rp15.000 (berbayar) | Loker 12 jam Rp10.000 | Paket Fresh & Go Rp60.000 | Vending Machine & Instan (tanpa kafe/barista) Rp15.000 | Member FreshPass Rp399.000/bulan (8x mandi, gratis handuk & loker, kebal kenaikan harga jam ramai, prioritas booking tanggal).',
+    'FASILITAS & ATURAN BARU: Kamar mandi dipisah Wanita (P1–P4) dan Pria (L1–L4) dengan pintu solid tidak transparan. Sistem booking dibagi 50/50: P1, P2, L1, L2 khusus Booking Jauh Hari (pilih tanggal & jam); P3, P4, L3, L4 khusus pesan langsung di tempat (Walk-In). Tersedia Tempat Sholat (Musholla) + wudhu, Kursi Tunggu ergonomis, dan Vending Machine & area instan otomatis.',
+    'ALGORITMA HARGA DINAMIS: Semakin ramai semakin mahal (hingga +25%), semakin sepi semakin murah (hingga -20%). Member FreshPass bebas dari kenaikan harga saat jam ramai.',
     'BATAS WEWENANG STRICT:',
-    '1. Gunakan tool delegate_slot_queue_agent untuk cek slot kosong, antrean, prediksi no-show, dan sinkronisasi "Saya OTW".',
+    '1. Gunakan tool delegate_slot_queue_agent untuk cek slot kosong, antrean, prediksi no-show, harga dinamis, dan sinkronisasi "Saya OTW".',
     '2. Gunakan tool delegate_concierge_booking untuk membuat atau memindah jadwal booking (hanya jika pengguna sudah login).',
     '3. Gunakan tool delegate_hygiene_ops_agent untuk urusan kebersihan. AI DILARANG mengubah bilik menjadi Tersedia tanpa verifikasi manusia.',
     '4. Gunakan tool delegate_inventory_agent untuk stok & membuat DRAF restock (menunggu persetujuan supervisor).',
@@ -320,13 +347,22 @@ export async function runOrchestratorMessage(params: {
       return {
         showers,
         availableCount: snap.summary.showersAvailable,
+        femaleAvailable: snap.summary.femaleAvailable,
+        maleAvailable: snap.summary.maleAvailable,
+        advanceBoothsTotal: snap.summary.advanceBoothsTotal,
+        walkinBoothsTotal: snap.summary.walkinBoothsTotal,
         cleaningCount: snap.summary.showersCleaning,
         occupiedCount: snap.summary.showersOccupied,
         predictedWaitMinutes: snap.summary.predictedWaitMinutes,
         noShowRiskPercent: snap.summary.noShowRiskPercent,
+        demandPricing: args.bookingDate
+          ? store.computeDemandPricing(String(args.bookingDate))
+          : snap.demandPricing,
         activeDiscount: snap.activeDiscount,
         lockerCapacity: snap.zones.find((z) => z.id === 'smart-locker')?.capacityLabel,
-        brewBarStatus: snap.zones.find((z) => z.id === 'brew-bar')?.capacityLabel,
+        vendingStatus: snap.zones.find((z) => z.id === 'vending-station')?.capacityLabel,
+        prayerRoomStatus: snap.zones.find((z) => z.id === 'prayer-room')?.capacityLabel,
+        waitingAreaStatus: snap.zones.find((z) => z.id === 'waiting-area')?.capacityLabel,
       };
     }
 
@@ -363,14 +399,18 @@ export async function runOrchestratorMessage(params: {
         return { status: 'rescheduled', bookingCode: updated.code, newScheduledAt: updated.scheduledAt };
       }
 
-      const serviceId = String(args.serviceId ?? 'bundle-fresh-brew');
+      const serviceId = String(args.serviceId ?? 'bundle-fresh-go');
       const paymentMethod = (args.paymentMethod as 'qris' | 'freshpass' | 'wallet') ?? 'qris';
       try {
         const created = await store.createBooking({
           userId: params.user.id,
           serviceId,
           zoneId: args.zoneId ? String(args.zoneId) : undefined,
-          drinkChoice: args.drinkChoice ? String(args.drinkChoice) : undefined,
+          bookingMode: args.bookingMode === 'advance' ? 'advance' : 'walkin',
+          gender: args.gender === 'female' || args.gender === 'male' ? args.gender : undefined,
+          bookingDate: args.bookingDate ? String(args.bookingDate) : undefined,
+          bookingTimeSlot: args.bookingTimeSlot ? String(args.bookingTimeSlot) : undefined,
+          instantItemChoice: args.instantItemChoice ? String(args.instantItemChoice) : undefined,
           paymentMethod,
           notes: 'Dipesan melalui Agen Concierge FreshHub',
         });

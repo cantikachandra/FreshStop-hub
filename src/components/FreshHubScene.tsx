@@ -9,16 +9,25 @@ import {
   type FreshHubSceneRefs,
 } from '../three/sceneBuilder.ts';
 
-export type CameraPresetKey = 'overview' | 'shower' | 'locker' | 'brewbar' | 'reset';
+export type CameraPresetKey =
+  | 'overview'
+  | 'shower'
+  | 'locker'
+  | 'vending'
+  | 'prayer'
+  | 'waiting'
+  | 'reset';
 
 const CAMERA_PRESETS: Record<
   CameraPresetKey,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
   overview: { pos: [-19, 18.5, 22], target: [0.2, 0.2, 0.6] },
-  shower: { pos: [-8.5, 11.5, 4.2], target: [-1.4, 1.0, -4.4] },
+  shower: { pos: [-1.4, 12.8, 6.2], target: [-1.4, 1.0, -4.4] },
   locker: { pos: [-15.5, 9.8, 12.2], target: [-5.2, 1.0, 3.2] },
-  brewbar: { pos: [14.5, 9.5, 4.6], target: [6.8, 1.1, -4.2] },
+  vending: { pos: [14.5, 9.2, 4.4], target: [7.1, 1.2, -4.3] },
+  prayer: { pos: [14.2, 9.5, 11.4], target: [7.4, 0.9, 4.4] },
+  waiting: { pos: [1.5, 9.5, 14.2], target: [2.2, 0.9, 4.2] },
   reset: { pos: [-19, 18.5, 22], target: [0.2, 0.2, 0.6] },
 };
 
@@ -282,8 +291,12 @@ export function FreshHubScene({
         if (hitMesh) {
           hubRefs.selectionRing.visible = true;
           hubRefs.selectionRing.position.set(hitMesh.position.x, 0.14, hitMesh.position.z);
-          const isLarge = selId === 'smart-locker' || selId === 'brew-bar' || selId === 'lobby-lounge';
-          const baseScale = isLarge ? 2.6 : 1.05;
+          const isLarge =
+            selId === 'smart-locker' ||
+            selId === 'vending-station' ||
+            selId === 'prayer-room' ||
+            selId === 'waiting-area';
+          const baseScale = isLarge ? 2.4 : 1.05;
           hubRefs.selectionRing.scale.setScalar(baseScale + Math.sin(elapsed * 3) * 0.04);
         }
       } else {
