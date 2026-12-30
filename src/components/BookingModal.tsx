@@ -4,7 +4,9 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  Clock,
   Droplets,
+  Lock,
   QrCode,
   ShieldCheck,
   TrendingDown,
@@ -35,6 +37,7 @@ interface BookingModalProps {
   onClose: () => void;
   onRequireAuth: () => void;
   onBookingSuccess: (booking: BookingRecord, user: PublicUser, state: HubStateSnapshot) => void;
+  onStateSync?: (state: HubStateSnapshot) => void;
 }
 
 const INSTANT_OPTIONS = [
@@ -62,6 +65,7 @@ export function BookingModal({
   onClose,
   onRequireAuth,
   onBookingSuccess,
+  onStateSync,
 }: BookingModalProps) {
   const defaultServiceId =
     initialZone?.kind === 'vending'
@@ -90,6 +94,8 @@ export function BookingModal({
   const [instantItemChoice, setInstantItemChoice] = useState(INSTANT_OPTIONS[0]);
   const [paymentMethod, setPaymentMethod] = useState<'qris' | 'freshpass' | 'wallet'>('qris');
   const [submitting, setSubmitting] = useState(false);
+  const [waitlistBusy, setWaitlistBusy] = useState(false);
+  const [waitlistMessage, setWaitlistMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<BookingRecord | null>(null);
 
@@ -118,7 +124,7 @@ export function BookingModal({
     };
   }, [bookingDate, bookingMode, demandPricing]);
 
-  // All 5 paid add-ons matching user spec (soap & shampoo stay FREE!)
+  // Paid add-ons matching user spec (soap & shampoo stay FREE!)
   const paidAddonCatalog = useMemo(
     () =>
       services.filter(
@@ -126,7 +132,6 @@ export function BookingModal({
           s.id === 'addon-towel' ||
           s.id === 'addon-hairdryer' ||
           s.id === 'addon-oral-care' ||
-          s.id === 'shoe-care' ||
           s.id === 'addon-locker',
       ),
     [services],
@@ -165,23 +170,41 @@ export function BookingModal({
 
   const pricing = useMemo(() => {
     const base = selectedService.price + addonTotal;
-    const rawDynPct = selectedService.eligibleForDynamicPricing
-      ? previewDemand.adjustmentPercent
-      : 0;
-    // Member FreshPass surge immunity: never pays extra during crowded peak!
-    const dynPct = user?.freshPassActive && rawDynPct > 0 ? 0 : rawDynPct;
-    const dynAmt = Math.round(((selectedService.price * dynPct) / 100) / 500) * 500;
+    let effectiveServicePrice = selectedService.price;
+    let rawDynPct = 0;
+    let dynPct = 0;
+    let dynAmt = 0;
+    let protectedByMember = false;
+
+    if (selectedService.category === 'shower') {
+      rawDynPct = previewDemand.adjustmentPercent;
+      protectedByMember = Boolean(
+        user?.freshPassActive && previewDemand.effectiveShowerPrice > previewDemand.baseShowerPrice,
+      );
+      effectiveServicePrice = protectedByMember
+        ? previewDemand.baseShowerPrice
+        : previewDemand.effectiveShowerPrice;
+      dynAmt = effectiveServicePrice - selectedService.price;
+      dynPct = Math.round(((effectiveServicePrice - selectedService.price) / Math.max(1, selectedService.price)) * 100);
+    } else if (selectedService.eligibleForDynamicPricing) {
+      rawDynPct = previewDemand.adjustmentPercent;
+      protectedByMember = Boolean(user?.freshPassActive && rawDynPct > 0);
+      dynPct = protectedByMember ? 0 : rawDynPct;
+      dynAmt = Math.round(((selectedService.price * dynPct) / 100) / 500) * 500;
+      effectiveServicePrice = selectedService.price + dynAmt;
+    }
 
     const discPct =
       activeDiscount && selectedService.eligibleForDynamicPricing
-        ? activeDiscount.discountPercent
+        ? Math.min(20, activeDiscount.discountPercent)
         : 0;
-    const discAmt = Math.round((selectedService.price * discPct) / 100);
-    const cashTotal = Math.max(0, base + dynAmt - discAmt);
+    const discAmt = Math.round((effectiveServicePrice * discPct) / 100);
+    const cashTotal = Math.max(0, effectiveServicePrice + addonTotal - discAmt);
     const total = paymentMethod === 'freshpass' ? addonTotal : cashTotal;
     return {
       base,
       addonTotal,
+      effectiveServicePrice,
       rawDynPct,
       dynPct,
       dynAmt,
@@ -189,7 +212,7 @@ export function BookingModal({
       discAmt,
       cashTotal,
       total,
-      protectedByMember: Boolean(user?.freshPassActive && rawDynPct > 0),
+      protectedByMember,
     };
   }, [selectedService, addonTotal, previewDemand, activeDiscount, paymentMethod, user]);
 
@@ -209,6 +232,33 @@ export function BookingModal({
     : selectedService.category === 'vending'
       ? 'vending-station'
       : 'smart-locker';
+
+  const walkinWingFull =
+    isShowerBooking &&
+    bookingMode === 'walkin' &&
+    filteredShowers.length > 0 &&
+    filteredShowers.every((sh) => sh.status !== 'available');
+
+  const handleJoinWaitlist = async () => {
+    if (!user) {
+      onRequireAuth();
+      return;
+    }
+    setWaitlistBusy(true);
+    setError(null);
+    setWaitlistMessage(null);
+    try {
+      const res = await api.joinWaitlist(gender, resolvedZoneId ?? null);
+      if (onStateSync) onStateSync(res.state);
+      setWaitlistMessage(
+        `Anda masuk Daftar Tunggu posisi #${res.entry.position} (${gender === 'female' ? 'Wanita' : 'Pria'}). Pantau & tekan tombol "Berangkat" di menu Profil > Antrean.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal masuk daftar tunggu.');
+    } finally {
+      setWaitlistBusy(false);
+    }
+  };
 
   const toggleAddon = (id: string) => {
     setSelectedAddons((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -354,7 +404,15 @@ export function BookingModal({
                     </div>
                   )}
                   <div className="flex justify-between pt-1 text-base font-bold">
-                    <span>Total Dibayar</span>
+                    <span className="flex items-center gap-1.5">
+                      Total Dibayar
+                      {receipt.priceLocked && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                          <Lock className="h-2.5 w-2.5" />
+                          Tarif Terkunci
+                        </span>
+                      )}
+                    </span>
                     <span className="font-mono-num text-[#0284C7] dark:text-[#38BDF8]">
                       {receipt.paidWithFreshPass && receipt.finalPrice === 0
                         ? 'Kuota FreshPass'
@@ -397,21 +455,19 @@ export function BookingModal({
                   )}
                   <div>
                     <p className="font-bold">
-                      Algoritma Harga Dinamis: Keramaian {previewDemand.crowdPercent}% ({previewDemand.tierLabel})
+                      Tarif Dinamis ({formatRupiah(previewDemand.minShowerTariff)}–{formatRupiah(previewDemand.maxShowerTariff)}): Keramaian {previewDemand.crowdPercent}% ({previewDemand.tierLabel})
                     </p>
                     <p className="text-[11px] opacity-85">{previewDemand.formulaNote}</p>
                   </div>
                 </div>
                 <span className="font-mono-num text-sm font-bold">
-                  {previewDemand.adjustmentPercent > 0
-                    ? `+${previewDemand.adjustmentPercent}%`
-                    : `${previewDemand.adjustmentPercent}%`}
+                  {formatRupiah(previewDemand.effectiveShowerPrice)}
                 </span>
               </div>
 
               <div className="flex items-center gap-2 rounded-lg bg-emerald-50/80 px-3 py-1.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
                 <Droplets className="h-3.5 w-3.5 shrink-0" />
-                Sabun &amp; sampo organik <strong>GRATIS</strong>. Handuk, hairdryer, odol &amp; sikat gigi, serta sandal/sepatu <strong>berbayar</strong>.
+                Sabun &amp; sampo organik <strong>GRATIS</strong>. Handuk, hairdryer, serta odol &amp; sikat gigi <strong>berbayar</strong>.
               </div>
 
               {activeDiscount && (
@@ -599,6 +655,29 @@ export function BookingModal({
                           );
                         })}
                       </div>
+                      {walkinWingFull && (
+                        <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-1.5 font-medium">
+                              <Clock className="h-3.5 w-3.5 shrink-0" />
+                              Bilik walk-in {gender === 'female' ? 'Wanita' : 'Pria'} sedang penuh.
+                            </span>
+                            <button
+                              type="button"
+                              disabled={waitlistBusy}
+                              onClick={handleJoinWaitlist}
+                              className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                            >
+                              {waitlistBusy ? 'Memproses...' : 'Masuk Daftar Tunggu'}
+                            </button>
+                          </div>
+                          {waitlistMessage && (
+                            <p className="mt-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              {waitlistMessage}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </>
                 )}
@@ -743,7 +822,13 @@ export function BookingModal({
                     </div>
                   )}
                   <div className="flex justify-between pt-1 text-base font-bold">
-                    <span>Total</span>
+                    <span className="flex items-center gap-1.5">
+                      Total
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        <Lock className="h-2.5 w-2.5" />
+                        Terkunci setelah dibayar
+                      </span>
+                    </span>
                     <span className="font-mono-num text-[#0284C7] dark:text-[#38BDF8]">
                       {paymentMethod === 'freshpass'
                         ? pricing.addonTotal > 0

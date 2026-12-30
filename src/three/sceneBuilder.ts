@@ -5,7 +5,6 @@ import {
   createFreshHubSignTexture,
   createKioskScreenTexture,
   createLockerFrontTexture,
-  createPrayerRugTexture,
   createScreenAnalyticsTexture,
   createSolidDoorTexture,
   createTileTexture,
@@ -305,12 +304,16 @@ function buildWaterHeaterUnit(
   display.position.set(0, 1.05, 0.43);
   g.add(display);
 
-  // Hot (copper) & Cold (chrome) insulated pipes connecting down to floor
-  const hotPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.92, 10), mats.copper);
-  hotPipe.position.set(-0.18, -0.1, 0);
-  const coldPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.92, 10), mats.chrome);
-  coldPipe.position.set(0.18, -0.1, 0);
-  g.add(hotPipe, coldPipe);
+  // Hot (copper) & Cold (chrome) insulated pipes anchored cleanly down to floor (y = 0.06)
+  const hotPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.38, 10), mats.copper);
+  hotPipe.position.set(-0.18, -0.3, 0);
+  const coldPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.38, 10), mats.chrome);
+  coldPipe.position.set(0.18, -0.3, 0);
+  const mountBracketTop = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.07, 0.14), mats.dark);
+  mountBracketTop.position.set(0, 1.32, -0.38);
+  const mountBracketBot = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.07, 0.14), mats.dark);
+  mountBracketBot.position.set(0, 0.56, -0.38);
+  g.add(hotPipe, coldPipe, mountBracketTop, mountBracketBot);
 
   return g;
 }
@@ -375,7 +378,6 @@ export function buildFreshHubScene(
   const tileSidewalk = createTileTexture('#DDE4EC', '#B8C4D4', 4, anisotropy, [8, 8]);
   const tileFloorMain = createTileTexture('#EEF3F8', '#CBD5E1', 4, anisotropy, [6, 5]);
   const tileShowerWall = createTileTexture('#F4F8FB', '#DCE6F0', 4, anisotropy, [2, 2]);
-  const tilePrayerFloor = createTileTexture('#E5F2EE', '#BCD8D0', 4, anisotropy, [3, 3]);
   const woodTex = createWoodTexture(anisotropy, [2, 1]);
   const signTex = createFreshHubSignTexture(anisotropy);
   const lockerTex = createLockerFrontTexture(anisotropy);
@@ -383,18 +385,16 @@ export function buildFreshHubScene(
   const menuTex = createScreenAnalyticsTexture('menu', anisotropy);
   const vendTex = createScreenAnalyticsTexture('vending', anisotropy);
   const kioskTex = createKioskScreenTexture(anisotropy);
-  const rugTex = createPrayerRugTexture(anisotropy);
   const signWomen = createWingSignTexture('WANITA · P1–P4', 'P1–P2 Booking · P3–P4 Walk-in', '#EC4899', anisotropy);
   const signMen = createWingSignTexture('PRIA · L1–L4', 'L1–L2 Booking · L3–L4 Walk-in', '#38BDF8', anisotropy);
-  const signMusholla = createWingSignTexture('MUSHOLLA', 'Tempat Sholat & Wudhu', '#14B8A6', anisotropy);
-  const signVending = createWingSignTexture('VENDING & INSTAN', 'Serba Otomatis · 24 Jam', '#38BDF8', anisotropy);
+  const signLounge = createWingSignTexture('RECHARGE LOUNGE', 'Sofa · USB-C · Vending Plaza', '#38BDF8', anisotropy);
+  const signVending = createWingSignTexture('VENDING & INSTAN', '7 Mesin Otomatis · 24 Jam', '#38BDF8', anisotropy);
   const signWaiting = createWingSignTexture('KURSI TUNGGU', 'Layar Antrean & Check-in QR', '#38BDF8', anisotropy);
 
   disposables.push(
     tileSidewalk,
     tileFloorMain,
     tileShowerWall,
-    tilePrayerFloor,
     woodTex,
     signTex,
     lockerTex,
@@ -402,10 +402,9 @@ export function buildFreshHubScene(
     menuTex,
     vendTex,
     kioskTex,
-    rugTex,
     signWomen,
     signMen,
-    signMusholla,
+    signLounge,
     signVending,
     signWaiting,
   );
@@ -417,7 +416,6 @@ export function buildFreshHubScene(
   const slateBaseMat = new THREE.MeshStandardMaterial({ color: 0x5c6877, roughness: 0.88, metalness: 0.05 });
   const sidewalkMat = new THREE.MeshStandardMaterial({ map: tileSidewalk, roughness: 0.82, metalness: 0.03 });
   const floorMainMat = new THREE.MeshStandardMaterial({ map: tileFloorMain, roughness: 0.42, metalness: 0.05 });
-  const floorPrayerMat = new THREE.MeshStandardMaterial({ map: tilePrayerFloor, roughness: 0.5, metalness: 0.04 });
   const floorWoodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.02 });
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.16, metalness: 0.92 });
   const copperMat = new THREE.MeshStandardMaterial({ color: 0xc2784a, roughness: 0.28, metalness: 0.82 });
@@ -425,7 +423,6 @@ export function buildFreshHubScene(
   const lockerMat = new THREE.MeshStandardMaterial({ map: lockerTex, roughness: 0.36, metalness: 0.32 });
   const lockerBodyMat = new THREE.MeshStandardMaterial({ color: 0xd5dfe9, roughness: 0.48, metalness: 0.24 });
   const heaterBodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.25, metalness: 0.22 });
-  const tealTrimMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.45, metalness: 0.1 });
   const roseTrimMat = new THREE.MeshStandardMaterial({ color: 0xbe185d, roughness: 0.45, metalness: 0.1 });
 
   // Curtain exterior glass ONLY (shower doors are strictly SOLID & OPAQUE!)
@@ -492,16 +489,16 @@ export function buildFreshHubScene(
   mainFloor.receiveShadow = true;
   root.add(mainFloor);
 
-  // Subtle floor zone overlays: Vending wood apron & Musholla calm floor
+  // Subtle floor zone overlays: Vending Plaza & Recharge Lounge warm oak deck
   const vendingFloor = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.03, 7.6), floorWoodMat);
   vendingFloor.position.set(6.95, 0.075, -4.1);
   vendingFloor.receiveShadow = true;
   root.add(vendingFloor);
 
-  const prayerFloor = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.032, 6.2), floorPrayerMat);
-  prayerFloor.position.set(7.45, 0.076, 4.6);
-  prayerFloor.receiveShadow = true;
-  root.add(prayerFloor);
+  const loungeFloor = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.032, 6.2), floorWoodMat);
+  loungeFloor.position.set(7.45, 0.076, 4.6);
+  loungeFloor.receiveShadow = true;
+  root.add(loungeFloor);
 
   // --- 2. CUTAWAY PERIMETER WALLS, NAVY FASCIA & CYAN LED COVE ---
   const wallH = 3.6;
@@ -630,46 +627,52 @@ export function buildFreshHubScene(
   showerWingGroup.add(showerRightDivider);
 
   // Solid full privacy divider wall SEPARATING Women's wing (rear) from Men's wing (front)
-  const genderDividerWall = new THREE.Mesh(new THREE.BoxGeometry(10.3, 2.72, 0.22), wallWhiteMat);
-  genderDividerWall.position.set(-1.35, 1.4, -4.25);
+  const genderDividerWall = new THREE.Mesh(new THREE.BoxGeometry(10.3, 2.38, 0.22), wallWhiteMat);
+  genderDividerWall.position.set(-1.35, 1.25, -4.25);
   genderDividerWall.castShadow = true;
   genderDividerWall.receiveShadow = true;
   showerWingGroup.add(genderDividerWall);
 
-  // Rose & Cyan privacy trim strips on the dividing wall & wing signage
-  const womenStrip = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.09, 0.06), roseTrimMat);
-  womenStrip.position.set(-1.35, 2.78, -4.35);
+  // Rose & Cyan privacy trim strips along divider top
+  const womenStrip = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.09, 0.07), roseTrimMat);
+  womenStrip.position.set(-1.35, 2.48, -4.35);
   showerWingGroup.add(womenStrip);
 
-  const menStrip = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.09, 0.06), cyanCoveMat);
-  menStrip.position.set(-1.35, 2.78, -4.15);
+  const menStrip = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.09, 0.07), cyanCoveMat);
+  menStrip.position.set(-1.35, 2.48, -4.15);
   showerWingGroup.add(menStrip);
 
-  // Clear elevated wing signage boards
+  // Clear elevated wing signs mounted cleanly on the outer back/side walls (never blocking P1-P4 / L1-L4 badges!)
   const womenSignBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(3.8, 0.88, 0.1),
+    new THREE.BoxGeometry(3.2, 0.56, 0.09),
     new THREE.MeshStandardMaterial({ map: signWomen, emissive: 0xbe185d, emissiveMap: signWomen, emissiveIntensity: 0.35 }),
   );
-  womenSignBoard.position.set(-1.35, 3.22, -7.75);
+  womenSignBoard.position.set(-4.3, 3.42, -7.75);
   showerWingGroup.add(womenSignBoard);
 
   const menSignBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(3.6, 0.82, 0.1),
+    new THREE.BoxGeometry(2.9, 0.62, 0.1),
     new THREE.MeshStandardMaterial({ map: signMen, emissive: 0x0284c7, emissiveMap: signMen, emissiveIntensity: 0.42 }),
   );
-  menSignBoard.position.set(-1.35, 3.05, -4.1);
+  menSignBoard.rotation.y = Math.PI / 2;
+  menSignBoard.position.set(4.02, 2.75, -2.5);
   showerWingGroup.add(menSignBoard);
 
-  // Water Heaters physically mounted on both wings' service walls with copper/chrome pipes
+  // Utility plinth + 2 Water Heaters cleanly mounted flush on outer face of left shower wall (zero clipping, fully visible!)
+  const heaterPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 3.1), slateBaseMat);
+  heaterPlinth.position.set(-7.1, 0.13, -5.3);
+  heaterPlinth.receiveShadow = true;
+  showerWingGroup.add(heaterPlinth);
+
   const heaterWomen = buildWaterHeaterUnit(
     '39°C',
     anisotropy,
     { body: heaterBodyMat, chrome: chromeMat, copper: copperMat, dark: darkMetalMat },
     disposables,
   );
-  heaterWomen.position.set(-6.0, 0.72, -5.0);
-  heaterWomen.rotation.y = Math.PI / 2;
-  heaterWomen.scale.setScalar(0.86);
+  heaterWomen.position.set(-7.02, 0.9, -6.05);
+  heaterWomen.rotation.y = -Math.PI / 2;
+  heaterWomen.scale.setScalar(0.84);
   showerWingGroup.add(heaterWomen);
 
   const heaterMen = buildWaterHeaterUnit(
@@ -678,9 +681,9 @@ export function buildFreshHubScene(
     { body: heaterBodyMat, chrome: chromeMat, copper: copperMat, dark: darkMetalMat },
     disposables,
   );
-  heaterMen.position.set(3.3, 0.72, -1.65);
+  heaterMen.position.set(-7.02, 0.9, -4.55);
   heaterMen.rotation.y = -Math.PI / 2;
-  heaterMen.scale.setScalar(0.86);
+  heaterMen.scale.setScalar(0.84);
   showerWingGroup.add(heaterMen);
 
   const buildShowerBooth = (
@@ -873,7 +876,13 @@ export function buildFreshHubScene(
     );
   });
 
-  // Compact Grooming Vanity (Hairdryer station) on right side next to Men's wing
+  // Compact Grooming Vanity (Hairdryer station) with solid backing wall so mirrors NEVER float
+  const vanityBackingWall = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.98, 0.16), wallWhiteMat);
+  vanityBackingWall.position.set(1.2, 1.05, -0.8);
+  vanityBackingWall.castShadow = true;
+  vanityBackingWall.receiveShadow = true;
+  root.add(vanityBackingWall);
+
   const vanityCounter = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.84, 0.56), floorWoodMat);
   vanityCounter.position.set(1.2, 0.46, -0.45);
   vanityCounter.castShadow = true;
@@ -883,12 +892,11 @@ export function buildFreshHubScene(
       new THREE.BoxGeometry(0.76, 0.92, 0.06),
       new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.08, metalness: 0.9 }),
     );
-    mirror.position.set(vx, 1.38, -0.71);
+    mirror.position.set(vx, 1.38, -0.69);
     root.add(mirror);
     const mirrorGlow = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.06, 0.07), cyanCoveMat);
-    mirrorGlow.position.set(vx, 1.88, -0.69);
+    mirrorGlow.position.set(vx, 1.88, -0.68);
     root.add(mirrorGlow);
-    // Stylized hairdryer resting on vanity
     const dryerBody = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.22, 8), darkMetalMat);
     dryerBody.rotation.z = Math.PI / 2;
     dryerBody.position.set(vx + 0.16, 0.94, -0.42);
@@ -1059,90 +1067,184 @@ export function buildFreshHubScene(
   vendingGroup.add(standPost);
 
   const recycleBin = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.82, 0.45), navyFasciaMat);
-  recycleBin.position.set(7.9, 0.48, -7.2);
+  recycleBin.position.set(4.55, 0.47, -5.85);
+  recycleBin.castShadow = true;
   vendingGroup.add(recycleBin);
 
   makeClickableHitbox([5.6, 2.8, 7.2], [7.0, 1.45, -4.1], 'vending-station', vendingGroup, clickables);
 
-  // --- 6. ZONE: TEMPAT SHOLAT / MUSHOLLA (Quiet corner + Sajadah + Kiblat + Wudhu) ---
-  const prayerGroup = new THREE.Group();
-  root.add(prayerGroup);
+  // --- 6. ZONE: RECHARGE LOUNGE & EXTRA VENDING MACHINES (Replaces Musholla) ---
+  const loungeGroup = new THREE.Group();
+  root.add(loungeGroup);
 
-  // Acoustic divider wall separating Musholla from Waiting Area (with entrance opening)
-  const mushollaWallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.35, 3.8), wallWhiteMat);
-  mushollaWallLeft.position.set(5.1, 1.24, 5.65);
-  mushollaWallLeft.castShadow = true;
-  mushollaWallLeft.receiveShadow = true;
-  prayerGroup.add(mushollaWallLeft);
+  // Left partition wall kept solid so Waiting Queue Display & Sign mount flush on outer face
+  const loungeWallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.35, 3.8), wallWhiteMat);
+  loungeWallLeft.position.set(5.1, 1.24, 5.65);
+  loungeWallLeft.castShadow = true;
+  loungeWallLeft.receiveShadow = true;
+  loungeGroup.add(loungeWallLeft);
 
-  const mushollaWallBack = new THREE.Mesh(new THREE.BoxGeometry(4.85, 2.35, 0.22), wallWhiteMat);
-  mushollaWallBack.position.set(7.45, 1.24, 1.45);
-  mushollaWallBack.castShadow = true;
-  mushollaWallBack.receiveShadow = true;
-  prayerGroup.add(mushollaWallBack);
+  // Low modern divider counter / USB-C charging bar separating Vending Plaza and Lounge
+  const chargeBar = new THREE.Mesh(new THREE.BoxGeometry(3.55, 1.02, 0.62), wallWhiteMat);
+  chargeBar.position.set(6.85, 0.56, 1.45);
+  chargeBar.castShadow = true;
+  chargeBar.receiveShadow = true;
+  loungeGroup.add(chargeBar);
 
-  // Serene teal accent strips on Musholla divider
-  const mushollaTrimTop = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.1, 0.26), tealTrimMat);
-  mushollaTrimTop.position.set(7.45, 2.44, 1.45);
-  prayerGroup.add(mushollaTrimTop);
+  const chargeBarTop = new THREE.Mesh(new THREE.BoxGeometry(3.64, 0.08, 0.72), darkMetalMat);
+  chargeBarTop.position.set(6.85, 1.09, 1.45);
+  loungeGroup.add(chargeBarTop);
 
-  // Musholla Signage Board facing the lobby
-  const mushollaSign = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, 0.66, 0.1),
+  // Glowing cyan USB-C power strip along the charging bar
+  const usbStrip = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.05, 0.08), cyanCoveMat);
+  usbStrip.position.set(6.85, 1.15, 1.45);
+  loungeGroup.add(usbStrip);
+
+  // 2 Compact Barstools tucked neatly on the lounge side of the charging bar
+  for (const bx of [6.1, 7.55]) {
+    const stoolTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.26, 0.24, 0.07, 16),
+      new THREE.MeshStandardMaterial({ color: 0x0f294a, roughness: 0.72 }),
+    );
+    stoolTop.position.set(bx, 0.76, 2.02);
+    stoolTop.castShadow = true;
+    loungeGroup.add(stoolTop);
+    const stoolLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 0.68, 10), chromeMat);
+    stoolLeg.position.set(bx, 0.4, 2.02);
+    loungeGroup.add(stoolLeg);
+  }
+
+  // Elevated Lounge Sign supported by sleek steel posts from the charging bar
+  for (const px of [5.85, 7.85]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.12, 0.07), darkMetalMat);
+    post.position.set(px, 1.66, 1.45);
+    loungeGroup.add(post);
+  }
+  const loungeSign = new THREE.Mesh(
+    new THREE.BoxGeometry(2.7, 0.6, 0.1),
     new THREE.MeshStandardMaterial({
-      map: signMusholla,
-      emissive: 0x0f766e,
-      emissiveMap: signMusholla,
+      map: signLounge,
+      emissive: 0x0284c7,
+      emissiveMap: signLounge,
       emissiveIntensity: 0.42,
     }),
   );
-  mushollaSign.position.set(7.45, 2.86, 1.56);
-  prayerGroup.add(mushollaSign);
+  loungeSign.position.set(6.85, 2.28, 1.45);
+  loungeGroup.add(loungeSign);
 
-  // Patterned emerald sajadah carpet (6 jamaah capacity)
-  const prayerRug = new THREE.Mesh(
-    new THREE.BoxGeometry(3.4, 0.04, 3.1),
-    new THREE.MeshStandardMaterial({ map: rugTex, roughness: 0.88, metalness: 0.02 }),
-  );
-  prayerRug.position.set(7.65, 0.11, 4.15);
-  prayerRug.receiveShadow = true;
-  prayerGroup.add(prayerRug);
+  // 3 EXTRA Automated Vending Machines along the right outer wall (7 total vending units!)
+  for (let v = 0; v < 3; v++) {
+    const vz = 1.65 + v * 1.45;
+    const machine = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 2.22, 1.24),
+      v % 2 === 0
+        ? new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.32, metalness: 0.42 })
+        : darkMetalMat,
+    );
+    machine.position.set(9.18, 1.2, vz);
+    machine.castShadow = true;
+    loungeGroup.add(machine);
 
-  // Subtle gold kiblat mihrab panel on the back wall inside Musholla
-  const kiblatFrame = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, 1.5, 0.08),
-    new THREE.MeshStandardMaterial({ color: 0x0d5c54, roughness: 0.45, metalness: 0.18 }),
-  );
-  kiblatFrame.position.set(7.65, 1.12, 1.62);
-  prayerGroup.add(kiblatFrame);
-  const kiblatGold = new THREE.Mesh(
-    new THREE.BoxGeometry(1.22, 0.08, 0.1),
-    new THREE.MeshStandardMaterial({ color: 0xd9b86c, roughness: 0.3, metalness: 0.72 }),
-  );
-  kiblatGold.position.set(7.65, 1.9, 1.62);
-  prayerGroup.add(kiblatGold);
-
-  // Wooden rack holding clean folded mukena & sarung
-  const mukenaRack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.18, 1.25), floorWoodMat);
-  mukenaRack.position.set(9.45, 0.68, 3.1);
-  mukenaRack.castShadow = true;
-  prayerGroup.add(mukenaRack);
-
-  // Compact Wudhu station (stone basin + chrome faucets)
-  const wudhuBase = new THREE.Mesh(
-    new THREE.BoxGeometry(2.1, 0.56, 0.74),
-    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65, metalness: 0.08 }),
-  );
-  wudhuBase.position.set(7.45, 0.36, 6.9);
-  wudhuBase.castShadow = true;
-  prayerGroup.add(wudhuBase);
-  for (const fx of [6.85, 7.45, 8.05]) {
-    const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.36, 8), chromeMat);
-    tap.position.set(fx, 0.82, 7.15);
-    prayerGroup.add(tap);
+    const frontGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.06, 1.62),
+      new THREE.MeshStandardMaterial({
+        map: vendTex,
+        emissive: 0xbae6fd,
+        emissiveMap: vendTex,
+        emissiveIntensity: 0.56,
+        roughness: 0.15,
+      }),
+    );
+    frontGlass.rotation.y = -Math.PI / 2;
+    frontGlass.position.set(8.7, 1.3, vz);
+    loungeGroup.add(frontGlass);
   }
 
-  makeClickableHitbox([4.7, 2.6, 6.2], [7.45, 1.3, 4.5], 'prayer-room', prayerGroup, clickables);
+  // Soft woven area rug anchoring the cozy lounge seating zone
+  const loungeRug = new THREE.Mesh(
+    new THREE.BoxGeometry(2.7, 0.03, 3.6),
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.92, metalness: 0.02 }),
+  );
+  loungeRug.position.set(6.75, 0.105, 4.55);
+  loungeRug.receiveShadow = true;
+  loungeGroup.add(loungeRug);
+
+  // Two plush modern minimalist sofas facing each other across a low coffee table
+  const sofaFabricMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.86 });
+  const cushionAccentMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.82 });
+
+  const buildSofa = (sx: number, sz: number, faceDir: number) => {
+    const sofa = new THREE.Group();
+    sofa.position.set(sx, 0.12, sz);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.16, 0.82), floorWoodMat);
+    base.position.y = 0.08;
+    base.castShadow = true;
+    sofa.add(base);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.24, 0.76), sofaFabricMat);
+    seat.position.y = 0.28;
+    seat.castShadow = true;
+    sofa.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.48, 0.18), sofaFabricMat);
+    back.position.set(0, 0.54, faceDir * -0.29);
+    back.castShadow = true;
+    sofa.add(back);
+    for (const px of [-0.62, 0.62]) {
+      const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.12), cushionAccentMat);
+      pillow.position.set(px, 0.5, faceDir * -0.14);
+      pillow.rotation.x = faceDir * 0.2;
+      sofa.add(pillow);
+    }
+    return sofa;
+  };
+
+  loungeGroup.add(buildSofa(6.72, 3.25, 1));
+  loungeGroup.add(buildSofa(6.72, 5.85, -1));
+
+  // Low oak coffee table with warm ambient desk lantern
+  const coffeeTable = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.08, 0.74), floorWoodMat);
+  coffeeTable.position.set(6.72, 0.48, 4.55);
+  coffeeTable.castShadow = true;
+  loungeGroup.add(coffeeTable);
+  for (const lx of [6.18, 7.26]) {
+    for (const lz of [4.28, 4.82]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.36, 8), darkMetalMat);
+      leg.position.set(lx, 0.28, lz);
+      loungeGroup.add(leg);
+    }
+  }
+  const lantern = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.13, 0.22, 12),
+    new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.9,
+      roughness: 0.35,
+    }),
+  );
+  lantern.position.set(6.72, 0.63, 4.55);
+  loungeGroup.add(lantern);
+
+  // Corner indoor potted plant near entrance side of lounge
+  const loungePot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.22, 0.52, 14),
+    wallWhiteMat,
+  );
+  loungePot.position.set(9.1, 0.36, 6.25);
+  loungePot.castShadow = true;
+  loungeGroup.add(loungePot);
+  const foliageMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.78 });
+  for (const [fx, fy, fz, fr] of [
+    [9.1, 0.92, 6.25, 0.36],
+    [8.94, 1.12, 6.18, 0.24],
+    [9.25, 1.06, 6.32, 0.22],
+  ]) {
+    const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(fr, 0), foliageMat);
+    leaf.position.set(fx, fy, fz);
+    leaf.castShadow = true;
+    loungeGroup.add(leaf);
+  }
+
+  makeClickableHitbox([4.7, 2.6, 6.2], [7.45, 1.3, 4.5], 'recharge-lounge', loungeGroup, clickables);
 
   // --- 7. ZONE: KURSI TUNGGU, RESEPSIONIS & CHECK-IN QR ---
   const waitingGroup = new THREE.Group();
@@ -1181,9 +1283,9 @@ export function buildFreshHubScene(
   row2.position.set(1.6, 0.06, 5.25);
   waitingGroup.add(row2);
 
-  // Live Queue Display & Waiting Area Signage mounted on Musholla outer wall
+  // Live Queue Display & Waiting Area Signage mounted flush onto Lounge outer wall
   const queueScreen = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 1.0, 1.8),
+    new THREE.BoxGeometry(0.12, 0.88, 1.75),
     new THREE.MeshStandardMaterial({
       map: opsTex,
       emissive: 0x0ea5e9,
@@ -1191,11 +1293,11 @@ export function buildFreshHubScene(
       emissiveIntensity: 0.52,
     }),
   );
-  queueScreen.position.set(4.94, 1.75, 4.8);
+  queueScreen.position.set(4.93, 1.48, 5.2);
   waitingGroup.add(queueScreen);
 
   const waitingSign = new THREE.Mesh(
-    new THREE.BoxGeometry(0.1, 0.62, 2.2),
+    new THREE.BoxGeometry(0.1, 0.48, 2.0),
     new THREE.MeshStandardMaterial({
       map: signWaiting,
       emissive: 0x0284c7,
@@ -1203,7 +1305,7 @@ export function buildFreshHubScene(
       emissiveIntensity: 0.36,
     }),
   );
-  waitingSign.position.set(4.95, 2.55, 4.8);
+  waitingSign.position.set(4.94, 2.18, 5.2);
   waitingGroup.add(waitingSign);
 
   // Entrance floor mat
@@ -1316,10 +1418,10 @@ export function buildFreshHubScene(
 
   // --- 9. LIVING STYLIZED ACTORS ---
   const runner = buildStylizedPerson(0x0284c7, 0x0f172a);
-  runner.position.set(-2.5, 0.06, -0.95);
+  runner.position.set(-3.6, 0.06, -1.0);
   runner.rotation.y = Math.PI / 2;
   root.add(runner);
-  actors.push({ group: runner, baseX: -2.5, baseZ: -0.95, phase: 0, mode: 'walk_x', amplitude: 1.6, speed: 0.7 });
+  actors.push({ group: runner, baseX: -3.6, baseZ: -1.0, phase: 0, mode: 'walk_x', amplitude: 1.5, speed: 0.68 });
 
   const commuter = buildStylizedPerson(0xf8fafc, 0x1e3a8a);
   commuter.position.set(-1.3, 0.06, 5.8);
@@ -1362,10 +1464,10 @@ export function buildFreshHubScene(
   const pShower = new THREE.PointLight(0x7dd3fc, 10, 18, 1.6);
   pShower.position.set(-1.5, 2.8, -4.3);
   root.add(pShower);
-  const pPrayer = new THREE.PointLight(0x99f6e4, 10, 12, 1.6);
-  pPrayer.position.set(7.5, 2.6, 4.4);
-  root.add(pPrayer);
-  interiorLights.push(pLobby, pVending, pShower, pPrayer);
+  const pLounge = new THREE.PointLight(0xffedd5, 12, 14, 1.6);
+  pLounge.position.set(7.2, 2.6, 4.4);
+  root.add(pLounge);
+  interiorLights.push(pLobby, pVending, pShower, pLounge);
 
   return {
     root,

@@ -8,6 +8,7 @@ import type {
   AiOrchestratorLog,
   BookingMode,
   BookingRecord,
+  CommunityEvent,
   DemandPricingSnapshot,
   DynamicPricingProposal,
   EscalationTicket,
@@ -15,10 +16,12 @@ import type {
   HubZone,
   InventoryItem,
   PublicUser,
+  RatingEntry,
   RestockDraft,
   ServiceCatalogItem,
   ShowerGender,
   UserRole,
+  WaitlistEntry,
 } from '../src/types.ts';
 
 interface StoredUser extends PublicUser {
@@ -34,10 +37,15 @@ interface FreshHubDb {
   restockDrafts: RestockDraft[];
   pricingProposals: DynamicPricingProposal[];
   tickets: EscalationTicket[];
+  waitlist: WaitlistEntry[];
+  communityEvents: CommunityEvent[];
+  ratings: RatingEntry[];
   aiLogs: AiOrchestratorLog[];
   bookings: BookingRecord[];
   manualFallback: boolean;
-  crowdOverridePercent: number | null; // Optional admin simulation override for testing surge/discount
+  crowdOverridePercent: number | null;
+  minShowerTariff: number;
+  maxShowerTariff: number;
 }
 
 function loadOrCreateSessionSecret(): string {
@@ -64,10 +72,11 @@ function loadOrCreateSessionSecret(): string {
 
 const SESSION_SECRET = loadOrCreateSessionSecret();
 const MAX_DYNAMIC_DISCOUNT_PERCENT = 20;
-const MAX_SURGE_PERCENT = 25;
 const CLEANING_SLA_MINUTES = 5;
 const GUARANTEE_CREDIT_AMOUNT = 10000;
-const BASE_SHOWER_PRICE = 35000;
+const DEFAULT_MIN_SHOWER_TARIFF = 15000;
+const DEFAULT_MAX_SHOWER_TARIFF = 20000;
+const BASE_SHOWER_PRICE = 17500;
 
 function todayDateString(): string {
   const now = new Date();
@@ -167,9 +176,9 @@ const SERVICES: ServiceCatalogItem[] = [
     name: 'Smart Shower 15 Menit',
     category: 'shower',
     price: BASE_SHOWER_PRICE,
-    unitLabel: 'per sesi',
+    unitLabel: 'Rp15rb–20rb dinamis',
     description:
-      'Bilik mandi privat tertutup penuh (terpisah Wanita & Pria) dengan water heater digital. Sabun & sampo organik GRATIS.',
+      'Tarif mandi dinamis Rp15.000–Rp20.000 sesuai keterisian & terkunci setelah dibayar. Sabun & sampo organik GRATIS.',
     includes: [
       'Akses QR bilik privat 15 menit',
       'Water heater digital 38–41°C',
@@ -181,7 +190,7 @@ const SERVICES: ServiceCatalogItem[] = [
     id: 'bundle-fresh-go',
     name: 'Paket Fresh & Go',
     category: 'bundle',
-    price: 60000,
+    price: 45000,
     unitLabel: 'paket lengkap',
     description:
       'Mandi segar lengkap: bilik privat + sabun & sampo GRATIS + handuk + loker 12 jam + 1 item minuman/instan vending.',
@@ -227,24 +236,13 @@ const SERVICES: ServiceCatalogItem[] = [
     isPaidAddon: true,
   },
   {
-    id: 'shoe-care',
-    name: 'Sandal / Sepatu & Shoe Care',
-    category: 'care',
-    price: 15000,
-    unitLabel: 'berbayar',
-    description: 'Sandal anti-slip / sewa sepatu kering + pengering & penyegar sepatu antibakteri (berbayar).',
-    includes: ['Sandal anti-slip bersih', 'Spray antibakteri & pengering UV'],
-    eligibleForDynamicPricing: false,
-    isPaidAddon: true,
-  },
-  {
     id: 'addon-locker',
     name: 'Loker Digital 12 Jam',
     category: 'addon',
     price: 10000,
     unitLabel: '12 jam',
     description: 'Smart Locker dengan kunci QR dinamis untuk tas kerja, laptop, atau perlengkapan lari.',
-    includes: ['Kapasitas ransel & sepatu', 'Port pengisian daya USB-C'],
+    includes: ['Kapasitas ransel & laptop', 'Port pengisian daya USB-C'],
     eligibleForDynamicPricing: false,
     isPaidAddon: true,
   },
@@ -321,7 +319,7 @@ function createInitialDb(): FreshHubDb {
   ];
 
   const baseFree = ['Sabun Organik (Gratis)', 'Sampo Organik (Gratis)', 'Water Heater Digital'];
-  const basePaid = ['Handuk Rp10rb', 'Hairdryer Rp8rb', 'Odol & Sikat Gigi Rp7rb', 'Sandal/Sepatu Rp15rb'];
+  const basePaid = ['Handuk Rp10rb', 'Hairdryer Rp8rb', 'Odol & Sikat Gigi Rp7rb'];
 
   const zones: HubZone[] = [
     // --- SAYAP WANITA (P1–P4): 2 Booking Jauh Hari + 2 Walk-In ---
@@ -505,35 +503,35 @@ function createInitialDb(): FreshHubDb {
       status: 'available',
       waitMinutes: 0,
       capacityLabel: '24 / 36 loker tersedia',
-      description: 'Tiga baris loker digital dengan akses QR dinamis, kompartemen tas laptop, sepatu, dan port USB-C.',
+      description: 'Tiga baris loker digital dengan akses QR dinamis, kompartemen tas laptop, dan port USB-C.',
       lockerAvailable: 24,
       lockerTotal: 36,
       privacyNote: 'Kunci digital QR dinamis terenkripsi.',
     },
     {
       id: 'vending-station',
-      name: 'Vending Machine & Area Instan',
+      name: 'Vending Machine Plaza & Instan',
       shortLabel: 'Vending & Instan',
       kind: 'vending',
       status: 'available',
       waitMinutes: 1,
-      capacityLabel: '4 mesin otomatis · tanpa antre barista',
-      description: 'Area serba instan otomatis: vending kopi panas/dingin, minuman elektrolit, cup noodle, dispenser air panas, dan rak perlengkapan mandi berbayar (handuk, odol & sikat gigi, sandal).',
+      capacityLabel: '7 mesin otomatis · tanpa antre barista',
+      description: 'Area serba instan otomatis yang diperluas: 7 mesin vending kopi panas/dingin, minuman elektrolit, cup noodle, snack energi, dispenser air panas, dan rak perlengkapan mandi berbayar (handuk, odol & sikat gigi).',
       queueCount: 0,
       drinkPrepMinutes: 1,
       paidAmenities: ['Kopi Instan Rp15rb', 'Cup Noodle Rp15rb', 'Odol & Sikat Gigi Rp7rb', 'Handuk Rp10rb'],
     },
     {
-      id: 'prayer-room',
-      name: 'Tempat Sholat (Musholla)',
-      shortLabel: 'Musholla',
-      kind: 'prayer',
+      id: 'recharge-lounge',
+      name: 'Recharge Lounge & Bar USB-C',
+      shortLabel: 'Lounge',
+      kind: 'lounge',
       status: 'available',
       waitMinutes: 0,
-      capacityLabel: 'Kapasitas 6 jamaah · Area wudhu',
-      description: 'Ruang ibadah bersih & tenang berkarpet sajadah dengan penunjuk arah kiblat, mukena/sarung higienis, dan keran wudhu terpisah.',
-      prayerCapacity: 6,
-      privacyNote: 'Ruang tenang & tertutup, bebas kamera.',
+      capacityLabel: '10 kursi santai · Colokan USB-C',
+      description: 'Ruang santai modern bersofa nyaman dengan meja kopi, colokan pengisian daya USB-C, tanaman indoor, dan akses langsung ke deretan vending machine tambahan.',
+      loungeSeats: 10,
+      privacyNote: 'Area publik nyaman & terang untuk istirahat sejenak.',
     },
     {
       id: 'waiting-area',
@@ -592,17 +590,6 @@ function createInitialDb(): FreshHubDb {
       unit: 'unit',
       unitCost: 240000,
       updatedAt: minsAgo(60),
-    },
-    {
-      id: 'inv-sandal',
-      name: 'Sandal & Sepatu Cadangan',
-      category: 'care',
-      stock: 28,
-      minThreshold: 30,
-      maxCapacity: 150,
-      unit: 'pasang',
-      unitCost: 6500,
-      updatedAt: minsAgo(14),
     },
     {
       id: 'inv-vending',
@@ -724,18 +711,90 @@ function createInitialDb(): FreshHubDb {
       scheduledAt: minsAgo(60 * 24),
       arrivalDeadlineAt: minsAgo(60 * 24 - 15),
       status: 'completed',
-      basePrice: 60000,
+      basePrice: 45000,
       dynamicAdjustmentPercent: 0,
       dynamicAdjustmentAmount: 0,
       discountPercent: 0,
       discountAmount: 0,
       finalPrice: 0,
       paidWithFreshPass: true,
+      priceLocked: true,
       paymentMethod: 'freshpass',
       qrPayload: 'FRESHHUB|FH-2026-8812|bilik-5|LOCKER-A12',
       qrDataUrl: '',
       guaranteeCreditIssued: false,
       createdAt: minsAgo(60 * 24 + 10),
+    },
+  ];
+
+  const waitlist: WaitlistEntry[] = [
+    {
+      id: 'wl-01',
+      userId: 'user-nadia',
+      userName: 'Alya Putri',
+      gender: 'female',
+      preferredZoneId: 'bilik-3',
+      status: 'waiting',
+      etaMinutes: 5,
+      position: 1,
+      createdAt: minsAgo(6),
+    },
+  ];
+
+  const communityEvents: CommunityEvent[] = [
+    {
+      id: 'evt-gbk-sunrise',
+      title: 'Sunrise 5K GBK → Ngantor Segar',
+      dateLabel: 'Sabtu · 06:00 WIB',
+      meetingPoint: 'Pintu 6 GBK / FreshHub Sudirman',
+      distanceLabel: '5 KM',
+      paceLabel: 'Pace 6:30–7:00',
+      description: 'Lari santai bareng komunitas pagi, dilanjutkan mandi hemat FreshPass dan kopi instan di Vending Station.',
+      participants: ['user-budi'],
+      participantCount: 28,
+    },
+    {
+      id: 'evt-cfd-easy',
+      title: 'CFD Easy Run & Streching',
+      dateLabel: 'Minggu · 06:15 WIB',
+      meetingPoint: 'Titik Kumpul Kursi Tunggu FreshHub',
+      distanceLabel: '7 KM',
+      paceLabel: 'Pace 6:00–6:45',
+      description: 'Sesi recovery run bebas tekanan dengan simpan tas gratis 1 jam untuk peserta terdaftar.',
+      participants: [],
+      participantCount: 41,
+    },
+    {
+      id: 'evt-night-tempo',
+      title: 'Midweek Evening Tempo Run',
+      dateLabel: 'Rabu · 18:45 WIB',
+      meetingPoint: 'Plaza Depan FreshHub',
+      distanceLabel: '6 KM',
+      paceLabel: 'Pace 5:30–6:00',
+      description: 'Latihan pace sore selepas kerja. Peserta dapat diskon Rp5.000 untuk sewa loker 12 jam.',
+      participants: [],
+      participantCount: 19,
+    },
+  ];
+
+  const ratings: RatingEntry[] = [
+    {
+      id: 'rt-01',
+      userId: 'user-budi',
+      userName: 'Budi Santoso',
+      bookingCode: 'FH-2026-8812',
+      stars: 5,
+      comment: 'Bilik L1 bersih, water heater hangat pas, pintu solid privat bikin nyaman habis lari.',
+      createdAt: minsAgo(60 * 12),
+    },
+    {
+      id: 'rt-02',
+      userId: 'user-citra',
+      userName: 'Citra Dewi',
+      bookingCode: null,
+      stars: 5,
+      comment: 'Senang sekali ada Recharge Lounge nyaman & deretan vending machine lengkap dekat kios QR.',
+      createdAt: minsAgo(60 * 5),
     },
   ];
 
@@ -747,10 +806,15 @@ function createInitialDb(): FreshHubDb {
     restockDrafts,
     pricingProposals,
     tickets,
+    waitlist,
+    communityEvents,
+    ratings,
     aiLogs,
     bookings,
     manualFallback: false,
     crowdOverridePercent: null,
+    minShowerTariff: DEFAULT_MIN_SHOWER_TARIFF,
+    maxShowerTariff: DEFAULT_MAX_SHOWER_TARIFF,
   };
 }
 
@@ -865,34 +929,31 @@ class FreshHubStore {
         ? this.db.crowdOverridePercent
         : Math.min(100, Math.round((liveRatio * 0.8 + bookingPressure) * 100));
 
+    const minT = this.db.minShowerTariff;
+    const maxT = Math.max(minT, this.db.maxShowerTariff);
+    const midT = Math.round(((minT + maxT) / 2) / 500) * 500;
+
+    // Linearly map crowd 0..100% into [minShowerTariff..maxShowerTariff] rounded to Rp500
+    const rawPrice = minT + (maxT - minT) * (rawCrowd / 100);
+    const effectiveShowerPrice = Math.min(maxT, Math.max(minT, Math.round(rawPrice / 500) * 500));
+    const adjustmentPercent = Math.round(((effectiveShowerPrice - midT) / Math.max(1, midT)) * 100);
+    const multiplier = Number((effectiveShowerPrice / Math.max(1, midT)).toFixed(2));
+
     let tier: DemandPricingSnapshot['tier'] = 'normal';
     let tierLabel = 'Normal';
-    let adjustmentPercent = 0;
-
-    if (rawCrowd < 30) {
+    if (rawCrowd < 35) {
       tier = 'sepi';
       tierLabel = 'Sepi (Hemat)';
-      adjustmentPercent = -20;
-    } else if (rawCrowd < 45) {
-      tier = 'sepi';
-      tierLabel = 'Agak Sepi (Diskon)';
-      adjustmentPercent = -10;
     } else if (rawCrowd < 65) {
       tier = 'normal';
       tierLabel = 'Normal';
-      adjustmentPercent = 0;
     } else if (rawCrowd < 85) {
       tier = 'ramai';
-      tierLabel = 'Ramai (Penyesuaian)';
-      adjustmentPercent = 15;
+      tierLabel = 'Ramai';
     } else {
       tier = 'puncak';
-      tierLabel = 'Sangat Ramai (Puncak)';
-      adjustmentPercent = MAX_SURGE_PERCENT;
+      tierLabel = 'Sangat Ramai';
     }
-
-    const multiplier = Number((1 + adjustmentPercent / 100).toFixed(2));
-    const effectiveShowerPrice = Math.round((BASE_SHOWER_PRICE * multiplier) / 500) * 500;
 
     return {
       crowdPercent: rawCrowd,
@@ -900,16 +961,33 @@ class FreshHubStore {
       tierLabel,
       adjustmentPercent,
       multiplier,
+      minShowerTariff: minT,
+      maxShowerTariff: maxT,
       effectiveShowerPrice,
-      baseShowerPrice: BASE_SHOWER_PRICE,
+      baseShowerPrice: midT,
       activeDateBookings,
-      formulaNote:
-        adjustmentPercent < 0
-          ? `Okupansi ${rawCrowd}% (sepi) → harga turun ${Math.abs(adjustmentPercent)}% otomatis.`
-          : adjustmentPercent > 0
-            ? `Okupansi ${rawCrowd}% (ramai) → penyesuaian +${adjustmentPercent}% otomatis (Member FreshPass bebas kenaikan).`
-            : `Okupansi ${rawCrowd}% (seimbang) → harga dasar standar berlaku.`,
+      formulaNote: `Keterisian ${rawCrowd}% → tarif mandi Rp${effectiveShowerPrice.toLocaleString('id-ID')} (rentang Rp${minT.toLocaleString('id-ID')}–Rp${maxT.toLocaleString('id-ID')}, terkunci setelah dibayar).`,
     };
+  }
+
+  setTariffBounds(minTariff: number, maxTariff: number, adminUser: PublicUser): DemandPricingSnapshot {
+    const safeMin = Math.max(10000, Math.min(50000, Math.round(minTariff / 500) * 500));
+    const safeMax = Math.max(safeMin, Math.min(60000, Math.round(maxTariff / 500) * 500));
+    this.db.minShowerTariff = safeMin;
+    this.db.maxShowerTariff = safeMax;
+    const showerSvc = this.db.services.find((s) => s.id === 'shower-15');
+    if (showerSvc) {
+      showerSvc.price = Math.round(((safeMin + safeMax) / 2) / 500) * 500;
+      showerSvc.unitLabel = `Rp${Math.round(safeMin / 1000)}rb–${Math.round(safeMax / 1000)}rb`;
+    }
+    const dp = this.computeDemandPricing();
+    this.addLog(
+      'Harga & Retensi',
+      `Batas tarif mandi diatur Rp${safeMin.toLocaleString('id-ID')}–Rp${safeMax.toLocaleString('id-ID')} oleh ${adminUser.name}`,
+      dp.formulaNote,
+      'autonomous',
+    );
+    return dp;
   }
 
   setCrowdOverride(percent: number | null, adminUser: PublicUser): DemandPricingSnapshot {
@@ -1015,6 +1093,14 @@ class FreshHubStore {
           ? this.db.bookings.filter((b) => b.userId === forUser.id)
           : [];
 
+    const activeWaitlist = this.db.waitlist
+      .filter((w) => w.status === 'waiting' || w.status === 'otw')
+      .map((w, idx) => ({ ...w, position: idx + 1 }));
+    const avgRating =
+      this.db.ratings.length > 0
+        ? Number((this.db.ratings.reduce((s, r) => s + r.stars, 0) / this.db.ratings.length).toFixed(1))
+        : 5.0;
+
     return {
       zones: this.db.zones,
       services: this.db.services,
@@ -1024,6 +1110,9 @@ class FreshHubStore {
       activeDiscount: this.getActiveDiscount(),
       demandPricing: this.computeDemandPricing(),
       tickets: this.db.tickets,
+      waitlist: activeWaitlist,
+      communityEvents: this.db.communityEvents,
+      ratings: this.db.ratings,
       aiLogs: this.db.aiLogs.slice(0, 45),
       bookings: visibleBookings,
       manualFallback: this.db.manualFallback,
@@ -1038,6 +1127,8 @@ class FreshHubStore {
         maleAvailable,
         predictedWaitMinutes,
         noShowRiskPercent,
+        waitlistCount: activeWaitlist.length,
+        averageRating: avgRating,
         pendingApprovals,
         openTickets,
       },
@@ -1154,18 +1245,29 @@ class FreshHubStore {
       .filter((x) => x.id !== service.id);
 
     const addonTotal = addonItems.reduce((sum, a) => sum + a.price, 0);
-    const basePrice = service.price + addonTotal;
-
-    // Algorithmic Demand Pricing (more crowded => pricier, quieter => cheaper)
     const demand = this.computeDemandPricing(bookingDate);
-    let dynamicAdjustmentPercent = service.eligibleForDynamicPricing ? demand.adjustmentPercent : 0;
-    // Member FreshPass protection: never charged surge pricing!
-    if (user.freshPassActive && dynamicAdjustmentPercent > 0) {
-      dynamicAdjustmentPercent = 0;
+    // Lock exact dynamic shower price within [minShowerTariff..maxShowerTariff]
+    let effectiveServicePrice = service.price;
+    let dynamicAdjustmentPercent = 0;
+    let dynamicAdjustmentAmount = 0;
+
+    if (service.category === 'shower') {
+      const targetTariff =
+        user.freshPassActive && demand.effectiveShowerPrice > demand.baseShowerPrice
+          ? demand.baseShowerPrice
+          : demand.effectiveShowerPrice;
+      effectiveServicePrice = targetTariff;
+      dynamicAdjustmentAmount = targetTariff - service.price;
+      dynamicAdjustmentPercent = Math.round(((targetTariff - service.price) / Math.max(1, service.price)) * 100);
+    } else if (service.eligibleForDynamicPricing) {
+      let pct = demand.adjustmentPercent;
+      if (user.freshPassActive && pct > 0) pct = 0;
+      dynamicAdjustmentPercent = pct;
+      dynamicAdjustmentAmount = Math.round((service.price * pct) / 100 / 500) * 500;
+      effectiveServicePrice = service.price + dynamicAdjustmentAmount;
     }
-    const dynamicAdjustmentAmount = Math.round(
-      (service.price * dynamicAdjustmentPercent) / 100 / 500,
-    ) * 500;
+
+    const basePrice = service.price + addonTotal;
 
     // Extra approved admin promo discount (capped <= 20%)
     const activeDiscount = this.getActiveDiscount();
@@ -1173,9 +1275,9 @@ class FreshHubStore {
       activeDiscount && service.eligibleForDynamicPricing
         ? Math.min(MAX_DYNAMIC_DISCOUNT_PERCENT, activeDiscount.discountPercent)
         : 0;
-    const discountAmount = Math.round((service.price * discountPercent) / 100);
+    const discountAmount = Math.round((effectiveServicePrice * discountPercent) / 100);
 
-    let finalPrice = Math.max(0, basePrice + dynamicAdjustmentAmount - discountAmount);
+    let finalPrice = Math.max(0, effectiveServicePrice + addonTotal - discountAmount);
     let paidWithFreshPass = false;
 
     if (params.paymentMethod === 'freshpass') {
@@ -1238,6 +1340,7 @@ class FreshHubStore {
       discountAmount,
       finalPrice,
       paidWithFreshPass,
+      priceLocked: true,
       paymentMethod: params.paymentMethod,
       qrPayload,
       qrDataUrl,
@@ -1594,12 +1697,29 @@ class FreshHubStore {
     return ticket;
   }
 
-  resolveTicket(ticketId: string, note: string, adminUser: PublicUser): EscalationTicket {
+  resolveTicket(
+    ticketId: string,
+    note: string,
+    adminUser: PublicUser,
+    refundAmount = 0,
+  ): EscalationTicket {
     const ticket = this.db.tickets.find((t) => t.id === ticketId);
     if (!ticket) throw new Error('Tiket tidak ditemukan.');
     ticket.status = 'resolved';
     ticket.resolutionNote = note.trim() || `Diselesaikan oleh ${adminUser.name}.`;
     ticket.resolvedAt = new Date().toISOString();
+
+    const safeRefund = Math.max(0, Math.min(500000, Math.round(refundAmount)));
+    if (safeRefund > 0 && ticket.userId && !ticket.refundProcessed) {
+      const owner = this.db.users.find((u) => u.id === ticket.userId);
+      if (owner) {
+        owner.walletBalance += safeRefund;
+      }
+      ticket.refundAmount = safeRefund;
+      ticket.refundProcessed = true;
+      ticket.resolutionNote = `${ticket.resolutionNote} (Refund kredit Rp${safeRefund.toLocaleString('id-ID')} dikirim).`;
+    }
+
     this.addLog(
       'Orkestrator',
       `Tiket ${ticket.id} diselesaikan oleh ${adminUser.name}`,
@@ -1608,6 +1728,120 @@ class FreshHubStore {
       ticket.id,
     );
     return ticket;
+  }
+
+  // --- WAITLIST / ANTREAN ---
+  joinWaitlist(
+    user: PublicUser,
+    gender: ShowerGender,
+    preferredZoneId?: string | null,
+  ): WaitlistEntry {
+    const existing = this.db.waitlist.find(
+      (w) => w.userId === user.id && (w.status === 'waiting' || w.status === 'otw'),
+    );
+    if (existing) return existing;
+    const entry: WaitlistEntry = {
+      id: makeId('wl'),
+      userId: user.id,
+      userName: user.name,
+      gender,
+      preferredZoneId: preferredZoneId ?? null,
+      status: 'waiting',
+      etaMinutes: null,
+      position: this.db.waitlist.filter((w) => w.status === 'waiting' || w.status === 'otw').length + 1,
+      createdAt: new Date().toISOString(),
+    };
+    this.db.waitlist.push(entry);
+    this.addLog(
+      'Slot & Antrean',
+      `${user.name} masuk daftar tunggu (${gender === 'female' ? 'Wanita' : 'Pria'})`,
+      'Sistem antrean otomatis memberi prioritas saat bilik selesai diverifikasi Siap.',
+      'autonomous',
+      entry.id,
+      'delegate_slot_queue_agent',
+    );
+    return entry;
+  }
+
+  markWaitlistOtw(entryId: string, user: PublicUser, etaMinutes = 10): WaitlistEntry {
+    const entry = this.db.waitlist.find((w) => w.id === entryId);
+    if (!entry) throw new Error('Data antrean tidak ditemukan.');
+    if (entry.userId !== user.id && user.role !== 'admin') {
+      throw new Error('Tidak memiliki akses ke antrean ini.');
+    }
+    entry.status = 'otw';
+    entry.etaMinutes = etaMinutes;
+    this.addLog(
+      'Slot & Antrean',
+      `${entry.userName} menekan tombol Berangkat (ETA ${etaMinutes} mnt)`,
+      'Prediksi kedatangan disinkronkan dengan antrean bilik & water heater.',
+      'autonomous',
+      entry.id,
+    );
+    return entry;
+  }
+
+  cancelWaitlist(entryId: string, user: PublicUser): void {
+    const entry = this.db.waitlist.find((w) => w.id === entryId);
+    if (!entry) throw new Error('Data antrean tidak ditemukan.');
+    if (entry.userId !== user.id && user.role !== 'admin') {
+      throw new Error('Tidak memiliki akses ke antrean ini.');
+    }
+    entry.status = 'cancelled';
+  }
+
+  // --- COMMUNITY RUNNING EVENTS ---
+  toggleCommunityEvent(eventId: string, user: PublicUser): CommunityEvent {
+    const evt = this.db.communityEvents.find((e) => e.id === eventId);
+    if (!evt) throw new Error('Kegiatan komunitas tidak ditemukan.');
+    const idx = evt.participants.indexOf(user.id);
+    if (idx === -1) {
+      evt.participants.push(user.id);
+      evt.participantCount += 1;
+      const stored = this.db.users.find((u) => u.id === user.id);
+      if (stored) stored.points += 25;
+      this.addLog(
+        'Concierge',
+        `${user.name} bergabung ke kegiatan lari "${evt.title}"`,
+        'Bonus 25 poin komunitas diberikan ke profil pelanggan.',
+        'autonomous',
+        evt.id,
+      );
+    } else {
+      evt.participants.splice(idx, 1);
+      evt.participantCount = Math.max(0, evt.participantCount - 1);
+    }
+    return evt;
+  }
+
+  // --- RATING & KOMPLAIN ---
+  submitRating(params: {
+    user: PublicUser;
+    stars: number;
+    comment: string;
+    bookingCode?: string | null;
+  }): RatingEntry {
+    const safeStars = Math.max(1, Math.min(5, Math.round(params.stars)));
+    const entry: RatingEntry = {
+      id: makeId('rt'),
+      userId: params.user.id,
+      userName: params.user.name,
+      bookingCode: params.bookingCode ?? null,
+      stars: safeStars,
+      comment: params.comment.trim() || 'Pelayanan memuaskan.',
+      createdAt: new Date().toISOString(),
+    };
+    this.db.ratings.unshift(entry);
+    const stored = this.db.users.find((u) => u.id === params.user.id);
+    if (stored) stored.points += 20;
+    this.addLog(
+      'Concierge',
+      `Ulasan bintang ${safeStars}/5 dari ${params.user.name}`,
+      entry.comment,
+      'autonomous',
+      entry.id,
+    );
+    return entry;
   }
 
   setManualFallback(enabled: boolean, adminUser: PublicUser): boolean {

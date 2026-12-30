@@ -252,6 +252,108 @@ export function createApiApp(): express.Express {
     }
   });
 
+  // --- WAITLIST / ANTREAN ---
+  app.post('/api/waitlist', requireAuth, (req, res) => {
+    const user = res.locals.user as PublicUser;
+    const parsed = z
+      .object({
+        gender: z.enum(['female', 'male']),
+        preferredZoneId: z.string().optional().nullable(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Pilihan sayap kamar mandi tidak valid.' });
+      return;
+    }
+    const entry = store.joinWaitlist(user, parsed.data.gender, parsed.data.preferredZoneId ?? null);
+    res.status(201).json({ entry, state: store.getSnapshot(user) });
+  });
+
+  app.post('/api/waitlist/:id/otw', requireAuth, (req, res) => {
+    const user = res.locals.user as PublicUser;
+    const parsed = z.object({ etaMinutes: z.number().min(2).max(60).optional() }).safeParse(req.body);
+    try {
+      const entry = store.markWaitlistOtw(
+        req.params.id,
+        user,
+        parsed.success ? (parsed.data.etaMinutes ?? 10) : 10,
+      );
+      res.json({ entry, state: store.getSnapshot(user) });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Gagal memperbarui status Berangkat.' });
+    }
+  });
+
+  app.delete('/api/waitlist/:id', requireAuth, (req, res) => {
+    const user = res.locals.user as PublicUser;
+    try {
+      store.cancelWaitlist(req.params.id, user);
+      res.json({ ok: true, state: store.getSnapshot(user) });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Gagal membatalkan antrean.' });
+    }
+  });
+
+  // --- KOMUNITAS LARI ---
+  app.post('/api/community/:id/toggle', requireAuth, (req, res) => {
+    const user = res.locals.user as PublicUser;
+    try {
+      const event = store.toggleCommunityEvent(req.params.id, user);
+      const updatedUser = store.getUserById(user.id) ?? user;
+      res.json({ event, user: updatedUser, state: store.getSnapshot(updatedUser) });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Gagal memperbarui keikutsertaan.' });
+    }
+  });
+
+  // --- RATING & KOMPLAIN ---
+  app.post('/api/ratings', requireAuth, (req, res) => {
+    const user = res.locals.user as PublicUser;
+    const parsed = z
+      .object({
+        stars: z.number().min(1).max(5),
+        comment: z.string().max(400).optional(),
+        bookingCode: z.string().max(40).optional().nullable(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Rating bintang harus 1–5.' });
+      return;
+    }
+    const rating = store.submitRating({
+      user,
+      stars: parsed.data.stars,
+      comment: parsed.data.comment ?? '',
+      bookingCode: parsed.data.bookingCode ?? null,
+    });
+    const updatedUser = store.getUserById(user.id) ?? user;
+    res.status(201).json({ rating, user: updatedUser, state: store.getSnapshot(updatedUser) });
+  });
+
+  app.post('/api/complaints', requireAuth, (req, res) => {
+    const user = res.locals.user as PublicUser;
+    const parsed = z
+      .object({
+        category: z.enum(['refund', 'complaint', 'technical']),
+        summary: z.string().min(5).max(500),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Jelaskan kendala atau permintaan refund minimal 5 karakter.' });
+      return;
+    }
+    const ticket = store.createEscalationTicket({
+      userId: user.id,
+      userName: user.name,
+      userEmail: user.email,
+      category: parsed.data.category,
+      severity: parsed.data.category === 'refund' ? 'high' : 'medium',
+      summary: parsed.data.summary,
+      createdByAgent: 'Concierge',
+    });
+    res.status(201).json({ ticket, state: store.getSnapshot(user) });
+  });
+
   // --- ADMIN HUMAN-IN-THE-LOOP CONTROLS ---
   app.post('/api/admin/zones/:id/verify-ready', requireAdmin, (req, res) => {
     const admin = res.locals.user as PublicUser;
@@ -315,17 +417,43 @@ export function createApiApp(): express.Express {
 
   app.post('/api/admin/tickets/:id/resolve', requireAdmin, (req, res) => {
     const admin = res.locals.user as PublicUser;
-    const parsed = z.object({ note: z.string().max(240).optional() }).safeParse(req.body);
+    const parsed = z
+      .object({
+        note: z.string().max(240).optional(),
+        refundAmount: z.number().min(0).max(500000).optional(),
+      })
+      .safeParse(req.body);
     try {
       const ticket = store.resolveTicket(
         req.params.id,
         parsed.success ? (parsed.data.note ?? '') : '',
         admin,
+        parsed.success ? (parsed.data.refundAmount ?? 0) : 0,
       );
       res.json({ ticket, state: store.getSnapshot(admin) });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Gagal menyelesaikan tiket.' });
     }
+  });
+
+  app.post('/api/admin/pricing/tariff-bounds', requireAdmin, (req, res) => {
+    const admin = res.locals.user as PublicUser;
+    const parsed = z
+      .object({
+        minTariff: z.number().min(10000).max(50000),
+        maxTariff: z.number().min(10000).max(60000),
+      })
+      .safeParse(req.body);
+    if (!parsed.success || parsed.data.maxTariff < parsed.data.minTariff) {
+      res.status(400).json({ error: 'Batas tarif tidak valid (Tarif Maks harus >= Tarif Min).' });
+      return;
+    }
+    const demandPricing = store.setTariffBounds(
+      parsed.data.minTariff,
+      parsed.data.maxTariff,
+      admin,
+    );
+    res.json({ demandPricing, state: store.getSnapshot(admin) });
   });
 
   app.post('/api/admin/pricing/crowd-override', requireAdmin, (req, res) => {

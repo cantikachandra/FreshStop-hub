@@ -1,11 +1,15 @@
 import type {
   AgentName,
   BookingRecord,
+  CommunityEvent,
   DynamicPricingProposal,
   EscalationTicket,
   HubStateSnapshot,
   PublicUser,
+  RatingEntry,
   RestockDraft,
+  ShowerGender,
+  WaitlistEntry,
 } from '../types.ts';
 
 const TOKEN_STORAGE_KEY = 'freshhub_auth_token';
@@ -153,10 +157,49 @@ export const api = {
       `/api/admin/pricing/${encodeURIComponent(id)}/review`,
       { method: 'POST', body: JSON.stringify({ decision }) },
     ),
-  adminResolveTicket: (id: string, note: string) =>
+  joinWaitlist: (gender: ShowerGender, preferredZoneId?: string | null) =>
+    apiFetch<{ entry: WaitlistEntry; state: HubStateSnapshot }>('/api/waitlist', {
+      method: 'POST',
+      body: JSON.stringify({ gender, preferredZoneId: preferredZoneId ?? null }),
+    }),
+  markWaitlistOtw: (id: string, etaMinutes = 10) =>
+    apiFetch<{ entry: WaitlistEntry; state: HubStateSnapshot }>(
+      `/api/waitlist/${encodeURIComponent(id)}/otw`,
+      { method: 'POST', body: JSON.stringify({ etaMinutes }) },
+    ),
+  cancelWaitlist: (id: string) =>
+    apiFetch<{ ok: boolean; state: HubStateSnapshot }>(
+      `/api/waitlist/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
+
+  toggleCommunityEvent: (id: string) =>
+    apiFetch<{ event: CommunityEvent; user: PublicUser; state: HubStateSnapshot }>(
+      `/api/community/${encodeURIComponent(id)}/toggle`,
+      { method: 'POST' },
+    ),
+
+  submitRating: (stars: number, comment: string, bookingCode?: string | null) =>
+    apiFetch<{ rating: RatingEntry; user: PublicUser; state: HubStateSnapshot }>('/api/ratings', {
+      method: 'POST',
+      body: JSON.stringify({ stars, comment, bookingCode: bookingCode ?? null }),
+    }),
+
+  submitComplaint: (category: 'refund' | 'complaint' | 'technical', summary: string) =>
+    apiFetch<{ ticket: EscalationTicket; state: HubStateSnapshot }>('/api/complaints', {
+      method: 'POST',
+      body: JSON.stringify({ category, summary }),
+    }),
+
+  adminResolveTicket: (id: string, note: string, refundAmount = 0) =>
     apiFetch<{ ticket: EscalationTicket; state: HubStateSnapshot }>(
       `/api/admin/tickets/${encodeURIComponent(id)}/resolve`,
-      { method: 'POST', body: JSON.stringify({ note }) },
+      { method: 'POST', body: JSON.stringify({ note, refundAmount }) },
+    ),
+  adminSetTariffBounds: (minTariff: number, maxTariff: number) =>
+    apiFetch<{ demandPricing: HubStateSnapshot['demandPricing']; state: HubStateSnapshot }>(
+      '/api/admin/pricing/tariff-bounds',
+      { method: 'POST', body: JSON.stringify({ minTariff, maxTariff }) },
     ),
   adminSetCrowdOverride: (percent: number | null) =>
     apiFetch<{ demandPricing: HubStateSnapshot['demandPricing']; state: HubStateSnapshot }>(

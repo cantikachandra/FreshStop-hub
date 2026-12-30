@@ -1,6 +1,6 @@
 export type UserRole = 'customer' | 'admin';
 
-export type ZoneKind = 'shower' | 'locker' | 'vending' | 'prayer' | 'waiting';
+export type ZoneKind = 'shower' | 'locker' | 'vending' | 'lounge' | 'waiting';
 
 export type BoothStatus = 'available' | 'cleaning' | 'occupied';
 
@@ -60,7 +60,7 @@ export interface HubZone {
   lockerTotal?: number;
   queueCount?: number;
   drinkPrepMinutes?: number;
-  prayerCapacity?: number;
+  loungeSeats?: number;
   waitingSeats?: number;
 }
 
@@ -82,6 +82,8 @@ export interface DemandPricingSnapshot {
   tierLabel: string;
   adjustmentPercent: number; // negative = cheaper, positive = surge more expensive
   multiplier: number;
+  minShowerTariff: number;
+  maxShowerTariff: number;
   effectiveShowerPrice: number;
   baseShowerPrice: number;
   formulaNote: string;
@@ -113,12 +115,47 @@ export interface BookingRecord {
   discountAmount: number;
   finalPrice: number;
   paidWithFreshPass: boolean;
+  priceLocked: boolean;
   paymentMethod: 'qris' | 'freshpass' | 'wallet';
   qrPayload: string;
   qrDataUrl: string;
   guaranteeCreditIssued: boolean;
   createdAt: string;
   notes?: string;
+}
+
+export interface WaitlistEntry {
+  id: string;
+  userId: string;
+  userName: string;
+  gender: ShowerGender;
+  preferredZoneId?: string | null;
+  status: 'waiting' | 'otw' | 'seated' | 'cancelled';
+  etaMinutes?: number | null;
+  position: number;
+  createdAt: string;
+}
+
+export interface CommunityEvent {
+  id: string;
+  title: string;
+  dateLabel: string;
+  meetingPoint: string;
+  distanceLabel: string;
+  paceLabel: string;
+  description: string;
+  participants: string[]; // userIds
+  participantCount: number;
+}
+
+export interface RatingEntry {
+  id: string;
+  userId: string;
+  userName: string;
+  bookingCode?: string | null;
+  stars: number; // 1-5
+  comment: string;
+  createdAt: string;
 }
 
 export interface InventoryItem {
@@ -172,6 +209,8 @@ export interface EscalationTicket {
   summary: string;
   status: 'open' | 'resolved';
   createdByAgent: AgentName;
+  refundAmount?: number | null;
+  refundProcessed?: boolean;
   resolutionNote?: string | null;
   createdAt: string;
   resolvedAt?: string | null;
@@ -213,6 +252,9 @@ export interface HubStateSnapshot {
   activeDiscount: DynamicPricingProposal | null;
   demandPricing: DemandPricingSnapshot;
   tickets: EscalationTicket[];
+  waitlist: WaitlistEntry[];
+  communityEvents: CommunityEvent[];
+  ratings: RatingEntry[];
   aiLogs: AiOrchestratorLog[];
   bookings: BookingRecord[];
   manualFallback: boolean;
@@ -227,6 +269,8 @@ export interface HubStateSnapshot {
     maleAvailable: number;
     predictedWaitMinutes: number;
     noShowRiskPercent: number;
+    waitlistCount: number;
+    averageRating: number;
     pendingApprovals: number;
     openTickets: number;
   };

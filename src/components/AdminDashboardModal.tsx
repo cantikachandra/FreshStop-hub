@@ -35,8 +35,16 @@ export function AdminDashboardModal({
   const [tab, setTab] = useState<AdminTab>('booths');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [minTariffInput, setMinTariffInput] = useState<string>(
+    String(hubState.demandPricing.minShowerTariff),
+  );
+  const [maxTariffInput, setMaxTariffInput] = useState<string>(
+    String(hubState.demandPricing.maxShowerTariff),
+  );
+  const [refundDrafts, setRefundDrafts] = useState<Record<string, string>>({});
 
   const showers = hubState.zones.filter((z) => z.kind === 'shower');
+  const activeWaitlist = hubState.waitlist.filter((w) => w.status === 'waiting' || w.status === 'otw');
 
   const runAction = async (key: string, fn: () => Promise<HubStateSnapshot>, successMsg: string) => {
     setBusyKey(key);
@@ -163,9 +171,9 @@ export function AdminDashboardModal({
         <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200/80 px-6 pt-3 dark:border-slate-700/80">
           {(
             [
-              ['booths', 'Operasional Bilik'],
+              ['booths', 'Dasbor & Kebersihan'],
               ['supply', 'Stok & Harga'],
-              ['tickets', `Tiket Eskalasi (${hubState.summary.openTickets})`],
+              ['tickets', `Komplain & Rating (${hubState.summary.openTickets})`],
               ['ai_log', 'AI Orchestrator Log'],
             ] as Array<[AdminTab, string]>
           ).map(([id, label]) => (
@@ -204,7 +212,8 @@ export function AdminDashboardModal({
           )}
 
           {tab === 'booths' && (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {showers.map((booth) => {
                 const elapsed = booth.status === 'cleaning' ? elapsedMinutesSince(booth.cleaningStartedAt) : 0;
                 const overdue = booth.status === 'cleaning' && (booth.cleaningEscalated || elapsed >= 5);
@@ -298,6 +307,74 @@ export function AdminDashboardModal({
                   </div>
                 );
               })}
+              </div>
+              <div className="mt-6 grid gap-4 lg:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-sm font-bold">Antrean Daftar Tunggu Aktif</h3>
+                    <span className="font-mono-num text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                      {activeWaitlist.length} orang
+                    </span>
+                  </div>
+                  {activeWaitlist.length === 0 ? (
+                    <p className="text-xs text-slate-500">Tidak ada pelanggan di daftar tunggu.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {activeWaitlist.map((wl, idx) => (
+                        <div
+                          key={wl.id}
+                          className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700"
+                        >
+                          <div>
+                            <p className="font-semibold">
+                              #{idx + 1} {wl.userName} ({wl.gender === 'female' ? 'Wanita' : 'Pria'})
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {wl.status === 'otw'
+                                ? `Sedang Berangkat (ETA ${wl.etaMinutes ?? 10} mnt)`
+                                : 'Menunggu slot kosong'}
+                            </p>
+                          </div>
+                          <span className="font-mono-num text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                            {wl.status === 'otw' ? 'OTW' : 'Antre'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-sm font-bold">Pesanan Terbaru</h3>
+                    <span className="font-mono-num text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                      {hubState.bookings.length} total
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {hubState.bookings.slice(0, 4).map((bk) => (
+                      <div
+                        key={bk.id}
+                        className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700"
+                      >
+                        <div>
+                          <p className="font-semibold">
+                            {bk.userName} · {bk.zoneName}
+                          </p>
+                          <p className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                            {bk.code} · {bk.bookingDate} {bk.bookingTimeSlot}
+                          </p>
+                        </div>
+                        <span className="font-mono-num font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                          {bk.paidWithFreshPass && bk.finalPrice === 0
+                            ? 'FreshPass'
+                            : formatRupiah(bk.finalPrice)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -433,6 +510,60 @@ export function AdminDashboardModal({
                       </button>
                     ))}
                   </div>
+                  <div className="mt-3 border-t border-sky-200/80 pt-3 dark:border-sky-800/80">
+                    <p className="mb-1.5 text-[11px] font-bold">
+                      Atur Batas Tarif Mandi (Min–Maks)
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="flex items-center gap-1 text-[11px]">
+                        <span>Min Rp</span>
+                        <input
+                          type="number"
+                          step={500}
+                          min={10000}
+                          max={50000}
+                          value={minTariffInput}
+                          onChange={(e) => setMinTariffInput(e.target.value)}
+                          className="font-mono-num w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-[#0F294A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </label>
+                      <label className="flex items-center gap-1 text-[11px]">
+                        <span>Maks Rp</span>
+                        <input
+                          type="number"
+                          step={500}
+                          min={10000}
+                          max={60000}
+                          value={maxTariffInput}
+                          onChange={(e) => setMaxTariffInput(e.target.value)}
+                          className="font-mono-num w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-[#0F294A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={busyKey === 'tariff-bounds'}
+                        onClick={() => {
+                          const minVal = Number(minTariffInput);
+                          const maxVal = Number(maxTariffInput);
+                          if (!Number.isFinite(minVal) || !Number.isFinite(maxVal) || maxVal < minVal) {
+                            setNotice({
+                              text: 'Tarif Maks harus lebih besar atau sama dengan Tarif Min.',
+                              isError: true,
+                            });
+                            return;
+                          }
+                          runAction(
+                            'tariff-bounds',
+                            async () => (await api.adminSetTariffBounds(minVal, maxVal)).state,
+                            `Batas tarif mandi diperbarui ke ${formatRupiah(minVal)}–${formatRupiah(maxVal)}.`,
+                          );
+                        }}
+                        className="rounded-lg bg-[#0F294A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#173a66] dark:bg-[#38BDF8] dark:text-[#08182E]"
+                      >
+                        Simpan Batas Tarif
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <h3 className="text-base font-bold">Usulan Diskon Dinamis (Batas Maks 20%)</h3>
@@ -497,53 +628,118 @@ export function AdminDashboardModal({
           )}
 
           {tab === 'tickets' && (
-            <div className="space-y-3">
-              {hubState.tickets.length === 0 ? (
-                <p className="py-8 text-center text-sm text-slate-500">Tidak ada tiket eskalasi saat ini.</p>
-              ) : (
-                hubState.tickets.map((tkt) => (
-                  <div
-                    key={tkt.id}
-                    className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70"
-                  >
-                    <div className="max-w-2xl">
-                      <p className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
-                        {tkt.id} · {tkt.category} · {tkt.severity === 'high' ? 'Prioritas Tinggi' : 'Menengah'} · {tkt.createdByAgent}
-                      </p>
-                      <h4 className="mt-1 text-sm font-bold">{tkt.userName}</h4>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                        {tkt.summary}
-                      </p>
-                      {tkt.resolutionNote && (
-                        <p className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                          Resolusi: {tkt.resolutionNote}
-                        </p>
-                      )}
+            <div className="space-y-5">
+              {/* Customer Ratings Overview */}
+              <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-4 dark:border-amber-800/70 dark:bg-amber-950/30">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-sm font-bold">Ringkasan Rating Pelanggan</h3>
+                  <span className="font-mono-num text-base font-bold text-amber-700 dark:text-amber-300">
+                    ★ {hubState.summary.averageRating.toFixed(1)} / 5.0 ({hubState.ratings.length} ulasan)
+                  </span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {hubState.ratings.slice(0, 4).map((rt) => (
+                    <div
+                      key={rt.id}
+                      className="rounded-lg border border-amber-200/70 bg-white/85 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900/70"
+                    >
+                      <div className="flex justify-between font-semibold">
+                        <span>{rt.userName}</span>
+                        <span className="font-mono-num text-amber-600 dark:text-amber-400">
+                          ★ {rt.stars}/5
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-slate-600 dark:text-slate-300">{rt.comment}</p>
                     </div>
-                    {tkt.status === 'open' ? (
-                      <button
-                        type="button"
-                        disabled={busyKey === `tkt-${tkt.id}`}
-                        onClick={() =>
-                          runAction(
-                            `tkt-${tkt.id}`,
-                            async () =>
-                              (await api.adminResolveTicket(tkt.id, 'Ditangani langsung oleh staf.')).state,
-                            `Tiket ${tkt.id} ditandai selesai.`,
-                          )
-                        }
-                        className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="text-sm font-bold">Tiket Komplain &amp; Refund</h3>
+                {hubState.tickets.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-slate-500">
+                    Tidak ada tiket komplain saat ini.
+                  </p>
+                ) : (
+                  hubState.tickets.map((tkt) => {
+                    const refundStr = refundDrafts[tkt.id] ?? (tkt.category === 'refund' ? '15000' : '0');
+                    return (
+                      <div
+                        key={tkt.id}
+                        className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70"
                       >
-                        Tandai Selesai
-                      </button>
-                    ) : (
-                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                        Selesai
-                      </span>
-                    )}
-                  </div>
-                ))
-              )}
+                        <div className="max-w-xl">
+                          <p className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
+                            {tkt.id} · {tkt.category} ·{' '}
+                            {tkt.severity === 'high' ? 'Prioritas Tinggi' : 'Menengah'} ·{' '}
+                            {tkt.createdByAgent}
+                          </p>
+                          <h4 className="mt-1 text-sm font-bold">{tkt.userName}</h4>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                            {tkt.summary}
+                          </p>
+                          {tkt.resolutionNote && (
+                            <p className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                              Resolusi: {tkt.resolutionNote}
+                            </p>
+                          )}
+                        </div>
+                        {tkt.status === 'open' ? (
+                          <div className="flex flex-col items-end gap-2">
+                            {tkt.userId && (
+                              <label className="flex items-center gap-1.5 text-[11px] font-semibold">
+                                <span>Refund Rp</span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={500000}
+                                  step={1000}
+                                  value={refundStr}
+                                  onChange={(e) =>
+                                    setRefundDrafts((prev) => ({ ...prev, [tkt.id]: e.target.value }))
+                                  }
+                                  className="font-mono-num w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-[#0F294A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                />
+                              </label>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busyKey === `tkt-${tkt.id}`}
+                              onClick={() => {
+                                const amt = Math.max(0, Number(refundStr) || 0);
+                                runAction(
+                                  `tkt-${tkt.id}`,
+                                  async () =>
+                                    (
+                                      await api.adminResolveTicket(
+                                        tkt.id,
+                                        amt > 0
+                                          ? 'Diselesaikan & refund dikirim ke saldo pelanggan.'
+                                          : 'Ditangani langsung oleh staf.',
+                                        amt,
+                                      )
+                                    ).state,
+                                  amt > 0
+                                    ? `Tiket ${tkt.id} selesai & refund ${formatRupiah(amt)} dikirim ke saldo.`
+                                    : `Tiket ${tkt.id} ditandai selesai.`,
+                                );
+                              }}
+                              className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                            >
+                              {Number(refundStr) > 0 ? 'Selesaikan & Kirim Refund' : 'Tandai Selesai'}
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                            Selesai
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
           )}
 

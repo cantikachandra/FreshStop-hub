@@ -29,7 +29,7 @@ export function ConciergeDrawer({
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Halo! Saya Agen Concierge FreshHub. Saya terhubung ke 5 sub-agen operasional untuk cek bilik Wanita (P1–P4) & Pria (L1–L4), booking jauh hari (pilih tanggal), Vending & Instan, info Musholla, dan harga dinamis berbasis keramaian.',
+      text: 'Halo! Saya Agen Concierge FreshHub. Saya terhubung ke 5 sub-agen operasional untuk cek bilik Wanita (P1–P4) & Pria (L1–L4), booking jauh hari (pilih tanggal), Vending Plaza (7 mesin), Recharge Lounge, dan tarif dinamis Rp15.000–Rp20.000.',
       timestamp: new Date().toISOString(),
     },
   ]);

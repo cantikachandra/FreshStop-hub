@@ -136,7 +136,7 @@ export function ZoneInspector({
                 Add-on Berbayar:
               </span>
               <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
-                {(zone.paidAmenities ?? ['Handuk Rp10rb', 'Hairdryer Rp8rb', 'Odol & Sikat Gigi Rp7rb', 'Sandal/Sepatu Rp15rb']).join(' · ')}
+                {(zone.paidAmenities ?? ['Handuk Rp10rb', 'Hairdryer Rp8rb', 'Odol & Sikat Gigi Rp7rb']).join(' · ')}
               </p>
             </div>
           </>
@@ -171,14 +171,14 @@ export function ZoneInspector({
           </div>
         )}
 
-        {zone.kind === 'prayer' && (
-          <div className="col-span-2 flex items-center justify-between rounded-xl bg-teal-50/90 p-3 text-teal-900 dark:bg-teal-950/45 dark:text-teal-200">
+        {zone.kind === 'lounge' && (
+          <div className="col-span-2 flex items-center justify-between rounded-xl bg-sky-50/90 p-3 text-[#0F294A] dark:bg-sky-950/45 dark:text-sky-200">
             <span className="flex items-center gap-1.5 font-semibold">
-              <Sparkles className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-              Kapasitas Musholla
+              <Sparkles className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+              Recharge Lounge &amp; Vending
             </span>
             <span className="font-mono-num text-sm font-bold">
-              {zone.prayerCapacity ?? 6} jamaah · Wudhu
+              {zone.loungeSeats ?? 10} kursi · USB-C
             </span>
           </div>
         )}

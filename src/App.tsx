@@ -26,7 +26,7 @@ const CAMERA_BUTTONS: Array<{ key: CameraPresetKey; label: string }> = [
   { key: 'shower', label: 'Shower' },
   { key: 'locker', label: 'Loker' },
   { key: 'vending', label: 'Vending' },
-  { key: 'prayer', label: 'Musholla' },
+  { key: 'lounge', label: 'Lounge' },
   { key: 'waiting', label: 'Tunggu' },
 ];
 
@@ -270,7 +270,10 @@ export default function App() {
           <p className="font-mono-num mt-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
             {hubState.summary.showersAvailable}/8 Siap (P:{hubState.summary.femaleAvailable} · L:{hubState.summary.maleAvailable})
             <span className="mx-1.5 text-slate-400">·</span>
-            Keramaian {hubState.demandPricing.crowdPercent}% ({hubState.demandPricing.adjustmentPercent > 0 ? `+${hubState.demandPricing.adjustmentPercent}` : hubState.demandPricing.adjustmentPercent}%)
+            Rp{(hubState.demandPricing.effectiveShowerPrice / 1000).toFixed(1).replace('.0', '')}rb
+            <span className="text-slate-500 dark:text-slate-400">
+              {' '}({Math.round(hubState.demandPricing.minShowerTariff / 1000)}–{Math.round(hubState.demandPricing.maxShowerTariff / 1000)}rb)
+            </span>
             {hubState.manualFallback && (
               <>
                 <span className="mx-1.5 text-slate-400">·</span>
@@ -278,8 +281,8 @@ export default function App() {
               </>
             )}
           </p>
-          <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-            50% booking jauh hari (P1/P2/L1/L2) · 50% walk-in · Sabun &amp; sampo gratis.
+          <p className="font-mono-num mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+            Antrean: {hubState.summary.waitlistCount} · ★{hubState.summary.averageRating.toFixed(1)} · Sabun &amp; sampo gratis
           </p>
         </div>
       )}
@@ -478,6 +481,7 @@ export default function App() {
               setHubState(nextState);
               showToast('Booking berhasil! Kode QR akses siap digunakan.');
             }}
+            onStateSync={(nextState) => setHubState(nextState)}
           />
         )}
 
@@ -485,6 +489,9 @@ export default function App() {
           <CustomerProfileModal
             user={user}
             bookings={hubState.bookings}
+            waitlist={hubState.waitlist}
+            communityEvents={hubState.communityEvents}
+            ratings={hubState.ratings}
             onClose={() => setActiveModal('none')}
             onUpdated={(updatedUser, nextState) => {
               setUser(updatedUser);

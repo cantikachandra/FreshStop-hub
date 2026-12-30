@@ -14,7 +14,7 @@ export type CameraPresetKey =
   | 'shower'
   | 'locker'
   | 'vending'
-  | 'prayer'
+  | 'lounge'
   | 'waiting'
   | 'reset';
 
@@ -26,7 +26,7 @@ const CAMERA_PRESETS: Record<
   shower: { pos: [-1.4, 12.8, 6.2], target: [-1.4, 1.0, -4.4] },
   locker: { pos: [-15.5, 9.8, 12.2], target: [-5.2, 1.0, 3.2] },
   vending: { pos: [14.5, 9.2, 4.4], target: [7.1, 1.2, -4.3] },
-  prayer: { pos: [14.2, 9.5, 11.4], target: [7.4, 0.9, 4.4] },
+  lounge: { pos: [14.2, 9.5, 11.4], target: [7.4, 0.9, 4.2] },
   waiting: { pos: [1.5, 9.5, 14.2], target: [2.2, 0.9, 4.2] },
   reset: { pos: [-19, 18.5, 22], target: [0.2, 0.2, 0.6] },
 };
@@ -294,7 +294,7 @@ export function FreshHubScene({
           const isLarge =
             selId === 'smart-locker' ||
             selId === 'vending-station' ||
-            selId === 'prayer-room' ||
+            selId === 'recharge-lounge' ||
             selId === 'waiting-area';
           const baseScale = isLarge ? 2.4 : 1.05;
           hubRefs.selectionRing.scale.setScalar(baseScale + Math.sin(elapsed * 3) * 0.04);

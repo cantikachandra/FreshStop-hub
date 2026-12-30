@@ -26,7 +26,7 @@ const ORCHESTRATOR_TOOLS = [
     type: 'function' as const,
     name: 'delegate_slot_queue_agent',
     description:
-      'Sub-Agen Slot & Antrean: memeriksa ketersediaan real-time 8 bilik Smart Shower (terpisah Wanita P1–P4 & Pria L1–L4, 50% booking jauh hari / 50% walk-in), loker digital, Vending Machine & Instan, Musholla, Kursi Tunggu, dan harga dinamis berbasis keramaian. Bisa mengaktifkan "Saya OTW".',
+      'Sub-Agen Slot & Antrean: memeriksa ketersediaan real-time 8 bilik Smart Shower (terpisah Wanita P1–P4 & Pria L1–L4, 50% booking jauh hari / 50% walk-in), loker digital, Vending Machine Plaza (7 mesin), Recharge Lounge, Kursi Tunggu, dan harga dinamis berbasis keramaian. Bisa mengaktifkan "Saya OTW".',
     parameters: {
       type: 'object',
       properties: {
@@ -74,7 +74,6 @@ const ORCHESTRATOR_TOOLS = [
             'addon-hairdryer',
             'addon-oral-care',
             'addon-locker',
-            'shoe-care',
           ],
           description: 'ID layanan katalog FreshHub.',
         },
@@ -147,7 +146,7 @@ const ORCHESTRATOR_TOOLS = [
     type: 'function' as const,
     name: 'delegate_inventory_agent',
     description:
-      'Sub-Agen Stok & Pasok: memeriksa stok handuk, sabun/sampo (gratis), odol & sikat gigi, hairdryer, sandal/sepatu, dan item Vending Machine & Instan secara real-time, lalu membuat draf rekomendasi restock untuk disetujui supervisor.',
+      'Sub-Agen Stok & Pasok: memeriksa stok handuk, sabun/sampo (gratis), odol & sikat gigi, hairdryer, dan item Vending Machine & Instan secara real-time, lalu membuat draf rekomendasi restock untuk disetujui supervisor.',
     parameters: {
       type: 'object',
       properties: {
@@ -157,7 +156,7 @@ const ORCHESTRATOR_TOOLS = [
         },
         itemId: {
           type: 'string',
-          description: 'ID item seperti inv-towel, inv-soap, inv-oral, inv-hairdryer, inv-sandal, inv-vending.',
+          description: 'ID item seperti inv-towel, inv-soap, inv-oral, inv-hairdryer, inv-vending.',
         },
         suggestedQty: {
           type: 'number',
@@ -238,11 +237,11 @@ function buildSystemInstruction(user: PublicUser | null): string {
     'Anda adalah Agen Orkestrator Multi-Agen FreshHub ("Refresh. Recharge. Go! — Lari dulu, ngantor tetap segar.").',
     'Selalu balas dalam Bahasa Indonesia yang ramah, ringkas, jelas, dan rapi.',
     userLine,
-    'KATALOG HARGA & FASILITAS RESMI: Smart Shower 15 menit Rp35.000 (harga dasar, water heater digital) | Sabun & Sampo Organik: GRATIS | Handuk Rp10.000 (berbayar) | Hairdryer Ionic Rp8.000 (berbayar) | Odol & Sikat Gigi Rp7.000 (berbayar) | Sandal/Sepatu & Shoe Care Rp15.000 (berbayar) | Loker 12 jam Rp10.000 | Paket Fresh & Go Rp60.000 | Vending Machine & Instan (tanpa kafe/barista) Rp15.000 | Member FreshPass Rp399.000/bulan (8x mandi, gratis handuk & loker, kebal kenaikan harga jam ramai, prioritas booking tanggal).',
-    'FASILITAS & ATURAN BARU: Kamar mandi dipisah Wanita (P1–P4) dan Pria (L1–L4) dengan pintu solid tidak transparan. Sistem booking dibagi 50/50: P1, P2, L1, L2 khusus Booking Jauh Hari (pilih tanggal & jam); P3, P4, L3, L4 khusus pesan langsung di tempat (Walk-In). Tersedia Tempat Sholat (Musholla) + wudhu, Kursi Tunggu ergonomis, dan Vending Machine & area instan otomatis.',
-    'ALGORITMA HARGA DINAMIS: Semakin ramai semakin mahal (hingga +25%), semakin sepi semakin murah (hingga -20%). Member FreshPass bebas dari kenaikan harga saat jam ramai.',
+    'KATALOG HARGA & FASILITAS RESMI: Smart Shower 15 menit Rp15.000–Rp20.000 (harga dinamis sesuai keterisian & terkunci setelah dibayar, water heater digital) | Sabun & Sampo Organik: GRATIS | Handuk Rp10.000 (berbayar) | Hairdryer Ionic Rp8.000 (berbayar) | Odol & Sikat Gigi Rp7.000 (berbayar) | Loker 12 jam Rp10.000 | Paket Fresh & Go Rp45.000 | Vending Machine & Instan (tanpa kafe/barista, 7 mesin otomatis) Rp15.000 | Member FreshPass Rp399.000/bulan (8x mandi, gratis handuk & loker, kebal kenaikan harga jam ramai, prioritas booking tanggal).',
+    'FASILITAS & FITUR PROTOTYPE: Kamar mandi dipisah Wanita (P1–P4) dan Pria (L1–L4) dengan pintu solid tidak transparan. Sistem booking dibagi 50/50: P1, P2, L1, L2 khusus Booking Jauh Hari (pilih tanggal kalender & jam); P3, P4, L3, L4 khusus pesan langsung di tempat (Walk-In). Tersedia Recharge Lounge nyaman bersofa & colokan USB-C, Vending Machine Plaza (7 mesin otomatis), Kursi Tunggu ergonomis, Daftar Tunggu (Antrean) dengan tombol "Berangkat", Api Streak kunjungan & poin, Komunitas Lari & info kegiatannya, serta Rating bintang 1–5 dan pelaporan Komplain/Refund.',
+    'ALGORITMA HARGA DINAMIS & PENGUNCIAAN: Tarif mandi bergerak otomatis dalam batas Rp15.000 (sepi) hingga Rp20.000 (ramai/puncak) dan dapat disesuaikan batas Min/Maks oleh Admin. Begitu dibayar melalui QRIS / FreshPass / Saldo, tarif langsung terkunci (priceLocked). Member FreshPass terlindungi dari tarif puncak di atas tarif normal.',
     'BATAS WEWENANG STRICT:',
-    '1. Gunakan tool delegate_slot_queue_agent untuk cek slot kosong, antrean, prediksi no-show, harga dinamis, dan sinkronisasi "Saya OTW".',
+    '1. Gunakan tool delegate_slot_queue_agent untuk cek slot kosong, antrean, prediksi no-show, harga dinamis, dan sinkronisasi "Berangkat / Saya OTW".',
     '2. Gunakan tool delegate_concierge_booking untuk membuat atau memindah jadwal booking (hanya jika pengguna sudah login).',
     '3. Gunakan tool delegate_hygiene_ops_agent untuk urusan kebersihan. AI DILARANG mengubah bilik menjadi Tersedia tanpa verifikasi manusia.',
     '4. Gunakan tool delegate_inventory_agent untuk stok & membuat DRAF restock (menunggu persetujuan supervisor).',
@@ -361,7 +360,7 @@ export async function runOrchestratorMessage(params: {
         activeDiscount: snap.activeDiscount,
         lockerCapacity: snap.zones.find((z) => z.id === 'smart-locker')?.capacityLabel,
         vendingStatus: snap.zones.find((z) => z.id === 'vending-station')?.capacityLabel,
-        prayerRoomStatus: snap.zones.find((z) => z.id === 'prayer-room')?.capacityLabel,
+        loungeStatus: snap.zones.find((z) => z.id === 'recharge-lounge')?.capacityLabel,
         waitingAreaStatus: snap.zones.find((z) => z.id === 'waiting-area')?.capacityLabel,
       };
     }
