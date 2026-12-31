@@ -38,7 +38,7 @@ export function createTileTexture(
   for (let y = 0; y < cells; y++) {
     for (let x = 0; x < cells; x++) {
       const shade = ((x * 7 + y * 13) % 5) * 3 - 6;
-      ctx.fillStyle = shade >= 0 ? `rgba(255,255,255,${shade / 255})` : `rgba(15,41,74,${-shade / 400})`;
+      ctx.fillStyle = shade >= 0 ? `rgba(255,255,255,${shade / 255})` : `rgba(11,79,90,${-shade / 380})`;
       ctx.fillRect(x * step + 1, y * step + 1, step - 2, step - 2);
     }
   }
@@ -84,39 +84,98 @@ export function createWoodTexture(anisotropy: number, repeat: [number, number] =
   return finalizeTexture(canvas, anisotropy, true, repeat);
 }
 
+export function createToscaGradientTexture(
+  anisotropy: number,
+  topHex = '#00CFCB',
+  midHex = '#007C87',
+  bottomHex = '#053A44',
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  // Smooth dark-to-bright architectural tosca gradient for strong 3D edge separation
+  const grad = ctx.createLinearGradient(0, 0, 512, 256);
+  grad.addColorStop(0, bottomHex);
+  grad.addColorStop(0.45, midHex);
+  grad.addColorStop(1, topHex);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Vertical sheen overlay so top bevel catches bright cyan light and underside reads deep
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 256);
+  vGrad.addColorStop(0, 'rgba(102, 255, 247, 0.22)');
+  vGrad.addColorStop(0.28, 'rgba(255, 255, 255, 0.04)');
+  vGrad.addColorStop(0.76, 'rgba(3, 35, 42, 0.24)');
+  vGrad.addColorStop(1, 'rgba(2, 26, 32, 0.50)');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Subtle architectural panel seams
+  ctx.strokeStyle = 'rgba(0, 255, 240, 0.16)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 14);
+  ctx.lineTo(512, 14);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(2, 28, 34, 0.32)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 242);
+  ctx.lineTo(512, 242);
+  ctx.stroke();
+
+  return finalizeTexture(canvas, anisotropy, true);
+}
+
 export function createFreshHubSignTexture(anisotropy: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  // Deep navy glossy panel
+  // Rich dark-tosca gradient background so pure white lettering is razor-sharp and unmistakable
   const grad = ctx.createLinearGradient(0, 0, 1024, 256);
-  grad.addColorStop(0, '#0B1F3A');
-  grad.addColorStop(0.5, '#0F294A');
-  grad.addColorStop(1, '#0B2444');
+  grad.addColorStop(0, '#032A32');
+  grad.addColorStop(0.5, '#074C58');
+  grad.addColorStop(1, '#04323C');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 256);
 
-  // Subtle glowing cyan border
-  ctx.strokeStyle = '#38BDF8';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(10, 10, 1004, 236);
+  // Subtle dark center band directly behind text for maximum white-on-dark contrast
+  const centerGrad = ctx.createRadialGradient(512, 128, 40, 512, 128, 460);
+  centerGrad.addColorStop(0, 'rgba(2, 26, 32, 0.72)');
+  centerGrad.addColorStop(0.7, 'rgba(3, 38, 46, 0.42)');
+  centerGrad.addColorStop(1, 'rgba(0, 180, 184, 0.16)');
+  ctx.fillStyle = centerGrad;
+  ctx.fillRect(0, 0, 1024, 256);
 
-  // Main title
-  ctx.fillStyle = '#F8FAFC';
-  ctx.font = '700 108px "Plus Jakarta Sans", system-ui, sans-serif';
+  // Crisp glowing cyan-tosca outer edge accent + border
+  ctx.strokeStyle = '#00CFCB';
+  ctx.lineWidth = 18;
+  ctx.strokeRect(9, 9, 1006, 238);
+  ctx.strokeStyle = '#00FFF0';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(20, 20, 984, 216);
+
+  // Main title — crisp pure white with subtle dark shadow for high legibility
+  ctx.font = '800 112px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(56, 189, 248, 0.7)';
-  ctx.shadowBlur = 18;
-  ctx.fillText('FreshHub', 512, 102);
+  ctx.shadowColor = 'rgba(0, 18, 24, 0.9)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('FreshHub', 512, 104);
 
   // Tagline
-  ctx.shadowBlur = 8;
-  ctx.fillStyle = '#BAE6FD';
-  ctx.font = '500 40px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('Refresh. Recharge. Go!', 512, 188);
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = '#7CFFF7';
+  ctx.font = '600 40px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText('Refresh. Recharge. Go!', 512, 186);
 
   return finalizeTexture(canvas, anisotropy, true);
 }
@@ -147,8 +206,8 @@ export function createLockerFrontTexture(anisotropy: number): THREE.CanvasTextur
       ctx.lineWidth = 2;
       ctx.strokeRect(x, y, w, h);
 
-      // Small cyan / dark status latch
-      ctx.fillStyle = (c * 3 + r) % 5 === 0 ? '#0F294A' : '#38BDF8';
+      // Deep-to-bright tosca status latch
+      ctx.fillStyle = (c * 3 + r) % 5 === 0 ? '#007C87' : '#00D8D4';
       ctx.fillRect(x + w - 16, y + h / 2 - 10, 6, 20);
 
       // Tiny handle groove
@@ -166,8 +225,11 @@ export function createBoothBadgeTexture(label: string, statusHex: string, anisot
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, 160, 96);
 
-  // Rounded badge pill inside 3D sprite
-  ctx.fillStyle = 'rgba(15, 41, 74, 0.92)';
+  // Deep-tosca gradient badge pill so booth code stays ultra-readable in bright daylight
+  const grad = ctx.createLinearGradient(12, 12, 148, 84);
+  grad.addColorStop(0, 'rgba(4, 58, 68, 0.96)');
+  grad.addColorStop(1, 'rgba(0, 134, 143, 0.95)');
+  ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.roundRect(12, 12, 136, 72, 22);
   ctx.fill();
@@ -192,51 +254,60 @@ export function createScreenAnalyticsTexture(variant: 'ops' | 'menu' | 'vending'
   const ctx = canvas.getContext('2d')!;
 
   if (variant === 'ops') {
-    ctx.fillStyle = '#0A1E38';
+    const grad = ctx.createLinearGradient(0, 0, 256, 160);
+    grad.addColorStop(0, '#04333C');
+    grad.addColorStop(1, '#086975');
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 160);
-    ctx.strokeStyle = '#38BDF8';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#00FFF0';
+    ctx.lineWidth = 4;
     ctx.strokeRect(4, 4, 248, 152);
     // Bars
     const bars = [48, 72, 60, 94, 80, 108, 92, 114];
     bars.forEach((h, i) => {
-      ctx.fillStyle = i % 2 === 0 ? '#38BDF8' : '#0EA5E9';
+      ctx.fillStyle = i % 2 === 0 ? '#00FFF0' : '#45E2FF';
       ctx.fillRect(24 + i * 26, 134 - h * 0.72, 16, h * 0.72);
     });
-    ctx.fillStyle = '#E0F2FE';
-    ctx.font = '600 16px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('AI Orchestrator Live', 20, 28);
   } else if (variant === 'menu') {
-    ctx.fillStyle = '#0D223A';
+    const grad = ctx.createLinearGradient(0, 0, 256, 160);
+    grad.addColorStop(0, '#053944');
+    grad.addColorStop(1, '#007E8A');
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 160);
-    ctx.fillStyle = '#F8FAFC';
+    ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 17px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('VENDING & INSTAN', 16, 28);
-    ctx.fillStyle = '#38BDF8';
+    ctx.fillStyle = '#00FFF0';
     ctx.fillRect(16, 39, 146, 3);
-    ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#E2E8F0';
+    ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = '#E6FFFD';
     ctx.fillText('Kopi Instan Panas · 15k', 16, 67);
     ctx.fillText('Cup Noodle · 15k', 16, 91);
     ctx.fillText('Elektrolit Dingin · 15k', 16, 115);
     ctx.fillText('Handuk / Odol · 7-10k', 16, 139);
   } else {
-    ctx.fillStyle = '#E2E8F0';
+    ctx.fillStyle = '#E2F8F7';
     ctx.fillRect(0, 0, 256, 384);
-    const colors = ['#38BDF8', '#F59E0B', '#10B981', '#0F294A', '#EF4444', '#60A5FA'];
+    const colors = ['#008E98', '#00CFCB', '#065560', '#00A8B5', '#F59E0B', '#00E5DF'];
     for (let r = 0; r < 5; r++) {
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = '#094E59';
       ctx.fillRect(14, 70 + r * 68, 228, 6);
       for (let c = 0; c < 5; c++) {
         ctx.fillStyle = colors[(r * 3 + c) % colors.length];
         ctx.fillRect(24 + c * 42, 24 + r * 68, 26, 44);
-        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillStyle = 'rgba(255,255,255,0.48)';
         ctx.fillRect(28 + c * 42, 28 + r * 68, 6, 34);
       }
     }
-    ctx.fillStyle = '#0F294A';
+    const barGrad = ctx.createLinearGradient(16, 346, 240, 346);
+    barGrad.addColorStop(0, '#043B45');
+    barGrad.addColorStop(1, '#009BA3');
+    ctx.fillStyle = barGrad;
     ctx.fillRect(16, 346, 224, 28);
-    ctx.fillStyle = '#38BDF8';
+    ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('OTOMATIS · QR INSTAN', 128, 365);
@@ -250,25 +321,28 @@ export function createKioskScreenTexture(anisotropy: number): THREE.CanvasTextur
   canvas.width = 128;
   canvas.height = 192;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#0F294A';
+  const grad = ctx.createLinearGradient(0, 0, 128, 192);
+  grad.addColorStop(0, '#043640');
+  grad.addColorStop(1, '#008A94');
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 192);
-  ctx.fillStyle = '#38BDF8';
+  ctx.fillStyle = '#00FFF0';
   ctx.fillRect(16, 18, 96, 26);
-  ctx.fillStyle = '#0F294A';
+  ctx.fillStyle = '#033338';
   ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('CHECK-IN QR', 64, 36);
   // Stylized QR box
-  ctx.fillStyle = '#F8FAFC';
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(30, 62, 68, 68);
-  ctx.fillStyle = '#0F294A';
+  ctx.fillStyle = '#05444F';
   ctx.fillRect(38, 70, 18, 18);
   ctx.fillRect(72, 70, 18, 18);
   ctx.fillRect(38, 104, 18, 18);
   ctx.fillRect(62, 92, 12, 12);
   ctx.fillRect(76, 108, 12, 12);
-  ctx.fillStyle = '#BAE6FD';
-  ctx.font = '500 12px "Plus Jakarta Sans", sans-serif';
+  ctx.fillStyle = '#DCFFFD';
+  ctx.font = '600 12px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('Scan & Go!', 64, 160);
   return finalizeTexture(canvas, anisotropy, true);
 }
@@ -289,10 +363,10 @@ export function createSolidDoorTexture(
   ctx.fillRect(0, 0, 256, 512);
 
   // Subtle recessed architectural grooves (privacy solid door)
-  ctx.strokeStyle = 'rgba(15, 41, 74, 0.14)';
+  ctx.strokeStyle = 'rgba(11, 79, 90, 0.16)';
   ctx.lineWidth = 4;
   ctx.strokeRect(20, 22, 216, 468);
-  ctx.strokeStyle = 'rgba(15, 41, 74, 0.10)';
+  ctx.strokeStyle = 'rgba(11, 79, 90, 0.11)';
   ctx.lineWidth = 2;
   for (const x of [68, 128, 188]) {
     ctx.beginPath();
@@ -313,7 +387,7 @@ export function createSolidDoorTexture(
   ctx.fillText(codeText, 128, 146);
 
   // Bottom ventilation louver slits (classic neat shower door detail)
-  ctx.fillStyle = 'rgba(15, 41, 74, 0.25)';
+  ctx.fillStyle = 'rgba(11, 79, 90, 0.25)';
   for (let i = 0; i < 4; i++) {
     ctx.fillRect(58, 424 + i * 11, 140, 5);
   }
@@ -332,23 +406,27 @@ export function createWingSignTexture(
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#0F294A';
+  const grad = ctx.createLinearGradient(0, 0, 512, 128);
+  grad.addColorStop(0, '#043842');
+  grad.addColorStop(0.55, '#007E88');
+  grad.addColorStop(1, '#00C4BF');
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 128);
   ctx.strokeStyle = accentHex;
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 7;
   ctx.strokeRect(6, 6, 500, 116);
 
   ctx.fillStyle = accentHex;
   ctx.fillRect(20, 22, 12, 84);
 
-  ctx.fillStyle = '#F8FAFC';
+  ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 38px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(title, 52, 48);
 
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = '500 21px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = '#E6FFFD';
+  ctx.font = '600 21px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillText(subtitle, 52, 88);
 
   return finalizeTexture(canvas, anisotropy, true);
@@ -410,13 +488,16 @@ export function createWaterHeaterScreenTexture(
   canvas.width = 160;
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#0B1F3A';
+  const grad = ctx.createLinearGradient(0, 0, 160, 128);
+  grad.addColorStop(0, '#04333D');
+  grad.addColorStop(1, '#086C78');
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 160, 128);
-  ctx.strokeStyle = '#38BDF8';
+  ctx.strokeStyle = '#00FFF0';
   ctx.lineWidth = 4;
   ctx.strokeRect(4, 4, 152, 120);
 
-  ctx.fillStyle = '#38BDF8';
+  ctx.fillStyle = '#00FFF0';
   ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('WATER HEATER', 80, 30);

@@ -8,6 +8,7 @@ import {
   createScreenAnalyticsTexture,
   createSolidDoorTexture,
   createTileTexture,
+  createToscaGradientTexture,
   createWaterHeaterScreenTexture,
   createWingSignTexture,
   createWoodTexture,
@@ -47,7 +48,7 @@ export interface FreshHubSceneRefs {
 
 export function getStatusColor(status: BoothStatus): { hex: string; num: number; glow: number } {
   if (status === 'available') {
-    return { hex: '#10B981', num: 0x10b981, glow: 0x38bdf8 };
+    return { hex: '#00E6B8', num: 0x00e6b8, glow: 0x00fff0 };
   }
   if (status === 'cleaning') {
     return { hex: '#F59E0B', num: 0xf59e0b, glow: 0xfbbf24 };
@@ -223,7 +224,7 @@ function buildBicycle(): THREE.Group {
     metalness: 0.05,
   });
   const frameMat = new THREE.MeshStandardMaterial({
-    color: 0x0f294a,
+    color: 0x00b4c4,
     roughness: 0.3,
     metalness: 0.72,
   });
@@ -295,7 +296,7 @@ function buildWaterHeaterUnit(
     new THREE.PlaneGeometry(0.46, 0.34),
     new THREE.MeshStandardMaterial({
       map: screenTex,
-      emissive: 0x0ea5e9,
+      emissive: 0x00f0ea,
       emissiveMap: screenTex,
       emissiveIntensity: 0.65,
       roughness: 0.2,
@@ -375,9 +376,10 @@ export function buildFreshHubScene(
   const disposables: Array<{ dispose: () => void }> = [];
 
   // Shared Procedural Textures
-  const tileSidewalk = createTileTexture('#DDE4EC', '#B8C4D4', 4, anisotropy, [8, 8]);
-  const tileFloorMain = createTileTexture('#EEF3F8', '#CBD5E1', 4, anisotropy, [6, 5]);
-  const tileShowerWall = createTileTexture('#F4F8FB', '#DCE6F0', 4, anisotropy, [2, 2]);
+  const tileSidewalk = createTileTexture('#CFE0E3', '#9AB4BA', 4, anisotropy, [8, 8]);
+  const tileFloorMain = createTileTexture('#E7F4F4', '#B5D2D4', 4, anisotropy, [6, 5]);
+  const tileShowerWall = createTileTexture('#F1FAFA', '#CAE1E3', 4, anisotropy, [2, 2]);
+  const toscaGradientTex = createToscaGradientTexture(anisotropy);
   const woodTex = createWoodTexture(anisotropy, [2, 1]);
   const signTex = createFreshHubSignTexture(anisotropy);
   const lockerTex = createLockerFrontTexture(anisotropy);
@@ -386,15 +388,16 @@ export function buildFreshHubScene(
   const vendTex = createScreenAnalyticsTexture('vending', anisotropy);
   const kioskTex = createKioskScreenTexture(anisotropy);
   const signWomen = createWingSignTexture('WANITA · P1–P4', 'P1–P2 Booking · P3–P4 Walk-in', '#EC4899', anisotropy);
-  const signMen = createWingSignTexture('PRIA · L1–L4', 'L1–L2 Booking · L3–L4 Walk-in', '#38BDF8', anisotropy);
-  const signLounge = createWingSignTexture('RECHARGE LOUNGE', 'Sofa · USB-C · Vending Plaza', '#38BDF8', anisotropy);
-  const signVending = createWingSignTexture('VENDING & INSTAN', '7 Mesin Otomatis · 24 Jam', '#38BDF8', anisotropy);
-  const signWaiting = createWingSignTexture('KURSI TUNGGU', 'Layar Antrean & Check-in QR', '#38BDF8', anisotropy);
+  const signMen = createWingSignTexture('PRIA · L1–L4', 'L1–L2 Booking · L3–L4 Walk-in', '#00EFEA', anisotropy);
+  const signLounge = createWingSignTexture('RECHARGE LOUNGE', 'Sofa · USB-C · Vending Plaza', '#55FFF5', anisotropy);
+  const signVending = createWingSignTexture('VENDING & INSTAN', '7 Mesin Otomatis · 24 Jam', '#55FFF5', anisotropy);
+  const signWaiting = createWingSignTexture('KURSI TUNGGU', 'Layar Antrean & Check-in QR', '#55FFF5', anisotropy);
 
   disposables.push(
     tileSidewalk,
     tileFloorMain,
     tileShowerWall,
+    toscaGradientTex,
     woodTex,
     signTex,
     lockerTex,
@@ -409,39 +412,47 @@ export function buildFreshHubScene(
     signWaiting,
   );
 
-  // Materials Library
-  const wallWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.72, metalness: 0.04 });
+  // Materials Library — balanced deep-to-bright tosca contrast for strong 3D depth
+  const wallWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf2fafa, roughness: 0.72, metalness: 0.04 });
   const wallTileMat = new THREE.MeshStandardMaterial({ map: tileShowerWall, roughness: 0.36, metalness: 0.06 });
-  const navyFasciaMat = new THREE.MeshStandardMaterial({ color: 0x0f294a, roughness: 0.28, metalness: 0.38 });
-  const slateBaseMat = new THREE.MeshStandardMaterial({ color: 0x5c6877, roughness: 0.88, metalness: 0.05 });
+  const navyFasciaMat = new THREE.MeshStandardMaterial({
+    map: toscaGradientTex,
+    color: 0xffffff,
+    emissive: 0x008a90,
+    emissiveMap: toscaGradientTex,
+    emissiveIntensity: 0.14,
+    roughness: 0.28,
+    metalness: 0.36,
+  });
+  const slateBaseMat = new THREE.MeshStandardMaterial({ color: 0x1c3a40, roughness: 0.82, metalness: 0.12 });
   const sidewalkMat = new THREE.MeshStandardMaterial({ map: tileSidewalk, roughness: 0.82, metalness: 0.03 });
   const floorMainMat = new THREE.MeshStandardMaterial({ map: tileFloorMain, roughness: 0.42, metalness: 0.05 });
   const floorWoodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.02 });
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.16, metalness: 0.92 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe6f6f7, roughness: 0.15, metalness: 0.9 });
   const copperMat = new THREE.MeshStandardMaterial({ color: 0xc2784a, roughness: 0.28, metalness: 0.82 });
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1a283a, roughness: 0.32, metalness: 0.72 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x08424c, roughness: 0.28, metalness: 0.62 });
   const lockerMat = new THREE.MeshStandardMaterial({ map: lockerTex, roughness: 0.36, metalness: 0.32 });
-  const lockerBodyMat = new THREE.MeshStandardMaterial({ color: 0xd5dfe9, roughness: 0.48, metalness: 0.24 });
+  const lockerBodyMat = new THREE.MeshStandardMaterial({ color: 0xcfe0e6, roughness: 0.48, metalness: 0.24 });
   const heaterBodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.25, metalness: 0.22 });
   const roseTrimMat = new THREE.MeshStandardMaterial({ color: 0xbe185d, roughness: 0.45, metalness: 0.1 });
 
   // Curtain exterior glass ONLY (shower doors are strictly SOLID & OPAQUE!)
   const exteriorGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xd8f3ff,
+    color: 0xc8f4f7,
     roughness: 0.08,
     metalness: 0.05,
     transparent: true,
-    opacity: isSoftwareGl ? 0.28 : 0.32,
+    opacity: isSoftwareGl ? 0.26 : 0.3,
     depthWrite: false,
     clearcoat: 1.0,
     clearcoatRoughness: 0.08,
   });
 
   const cyanCoveMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 1.35,
-    roughness: 0.25,
+    color: 0x00fff0,
+    emissive: 0x00fff0,
+    emissiveIntensity: 1.5,
+    roughness: 0.22,
     metalness: 0.1,
   });
   coveMaterials.push(cyanCoveMat);
@@ -561,19 +572,27 @@ export function buildFreshHubScene(
   frontCoveBottom.position.set(4.8, 2.88, 8.0);
   root.add(frontCoveBottom);
 
+  const signFrameMat = new THREE.MeshStandardMaterial({
+    color: 0x042d35,
+    roughness: 0.35,
+    metalness: 0.45,
+  });
+  const signFrame = new THREE.Mesh(new THREE.BoxGeometry(6.95, 1.56, 0.22), signFrameMat);
+  signFrame.position.set(4.5, 3.45, 8.24);
+  signFrame.castShadow = true;
+  root.add(signFrame);
+
   const signMat = new THREE.MeshStandardMaterial({
     map: signTex,
-    emissive: 0x1e6ea8,
+    emissive: 0xffffff,
     emissiveMap: signTex,
-    emissiveIntensity: 0.72,
-    roughness: 0.25,
-    metalness: 0.2,
+    emissiveIntensity: 0.3,
+    roughness: 0.42,
+    metalness: 0.05,
   });
-  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.48, 0.22), signMat);
-  signBoard.position.set(4.5, 3.45, 8.26);
-  signBoard.castShadow = true;
-  root.add(signBoard);
-  coveMaterials.push(signMat);
+  const signFace = new THREE.Mesh(new THREE.PlaneGeometry(6.72, 1.44), signMat);
+  signFace.position.set(4.5, 3.45, 8.36);
+  root.add(signFace);
 
   const entranceGlass = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.75, 0.08), exteriorGlassMat);
   entranceGlass.position.set(3.2, 1.45, 8.0);
@@ -652,7 +671,7 @@ export function buildFreshHubScene(
 
   const menSignBoard = new THREE.Mesh(
     new THREE.BoxGeometry(2.9, 0.62, 0.1),
-    new THREE.MeshStandardMaterial({ map: signMen, emissive: 0x0284c7, emissiveMap: signMen, emissiveIntensity: 0.42 }),
+    new THREE.MeshStandardMaterial({ map: signMen, emissive: 0x0891b2, emissiveMap: signMen, emissiveIntensity: 0.42 }),
   );
   menSignBoard.rotation.y = Math.PI / 2;
   menSignBoard.position.set(4.02, 2.75, -2.5);
@@ -745,7 +764,7 @@ export function buildFreshHubScene(
     // Free soap & shampoo dispenser bottle inside booth
     const soapDispenser = new THREE.Mesh(
       new THREE.BoxGeometry(0.16, 0.26, 0.09),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.3 }),
+      new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.3 }),
     );
     soapDispenser.position.set(-0.62, 1.25, -d / 2 + 0.14);
     boothGroup.add(soapDispenser);
@@ -761,8 +780,8 @@ export function buildFreshHubScene(
     boothGroup.add(jambL, jambR, lintel);
 
     // STRICTLY OPAQUE SOLID PRIVACY DOOR (non-transparent!)
-    const doorBaseHex = gender === 'female' ? '#F1E6EC' : '#E2E9F2';
-    const doorTrimHex = gender === 'female' ? '#BE185D' : '#0F294A';
+    const doorBaseHex = gender === 'female' ? '#F0E4EC' : '#DCEBEE';
+    const doorTrimHex = gender === 'female' ? '#C02673' : '#007C87';
     const doorTex = createSolidDoorTexture(doorBaseHex, doorTrimHex, doorCodeText, anisotropy);
     disposables.push(doorTex);
 
@@ -938,7 +957,7 @@ export function buildFreshHubScene(
       new THREE.BoxGeometry(1.12, 0.62, 0.52),
       new THREE.MeshStandardMaterial({
         map: kioskTex,
-        emissive: 0x0ea5e9,
+        emissive: 0x14b8a6,
         emissiveIntensity: 0.45,
         roughness: 0.2,
       }),
@@ -958,7 +977,7 @@ export function buildFreshHubScene(
       new THREE.PlaneGeometry(2.04, 1.22),
       new THREE.MeshStandardMaterial({
         map: opsTex,
-        emissive: 0x0284c7,
+        emissive: 0x0d9488,
         emissiveMap: opsTex,
         emissiveIntensity: 0.65,
         roughness: 0.15,
@@ -1008,7 +1027,7 @@ export function buildFreshHubScene(
     new THREE.BoxGeometry(2.6, 1.15, 0.09),
     new THREE.MeshStandardMaterial({
       map: menuTex,
-      emissive: 0x0ea5e9,
+      emissive: 0x14b8a6,
       emissiveMap: menuTex,
       emissiveIntensity: 0.48,
     }),
@@ -1020,7 +1039,7 @@ export function buildFreshHubScene(
     new THREE.BoxGeometry(3.2, 0.72, 0.1),
     new THREE.MeshStandardMaterial({
       map: signVending,
-      emissive: 0x0284c7,
+      emissive: 0x0d9488,
       emissiveMap: signVending,
       emissiveIntensity: 0.36,
     }),
@@ -1046,7 +1065,7 @@ export function buildFreshHubScene(
       new THREE.PlaneGeometry(1.06, 1.62),
       new THREE.MeshStandardMaterial({
         map: vendTex,
-        emissive: 0xbae6fd,
+        emissive: 0x99f6e4,
         emissiveMap: vendTex,
         emissiveIntensity: 0.52,
         roughness: 0.15,
@@ -1104,7 +1123,7 @@ export function buildFreshHubScene(
   for (const bx of [6.1, 7.55]) {
     const stoolTop = new THREE.Mesh(
       new THREE.CylinderGeometry(0.26, 0.24, 0.07, 16),
-      new THREE.MeshStandardMaterial({ color: 0x0f294a, roughness: 0.72 }),
+      new THREE.MeshStandardMaterial({ color: 0x008b94, roughness: 0.56 }),
     );
     stoolTop.position.set(bx, 0.76, 2.02);
     stoolTop.castShadow = true;
@@ -1124,7 +1143,7 @@ export function buildFreshHubScene(
     new THREE.BoxGeometry(2.7, 0.6, 0.1),
     new THREE.MeshStandardMaterial({
       map: signLounge,
-      emissive: 0x0284c7,
+      emissive: 0x0d9488,
       emissiveMap: signLounge,
       emissiveIntensity: 0.42,
     }),
@@ -1149,7 +1168,7 @@ export function buildFreshHubScene(
       new THREE.PlaneGeometry(1.06, 1.62),
       new THREE.MeshStandardMaterial({
         map: vendTex,
-        emissive: 0xbae6fd,
+        emissive: 0x99f6e4,
         emissiveMap: vendTex,
         emissiveIntensity: 0.56,
         roughness: 0.15,
@@ -1170,8 +1189,8 @@ export function buildFreshHubScene(
   loungeGroup.add(loungeRug);
 
   // Two plush modern minimalist sofas facing each other across a low coffee table
-  const sofaFabricMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.86 });
-  const cushionAccentMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.82 });
+  const sofaFabricMat = new THREE.MeshStandardMaterial({ color: 0x076772, roughness: 0.78 });
+  const cushionAccentMat = new THREE.MeshStandardMaterial({ color: 0x26e8e2, emissive: 0x00b8b5, emissiveIntensity: 0.06, roughness: 0.74 });
 
   const buildSofa = (sx: number, sz: number, faceDir: number) => {
     const sofa = new THREE.Group();
@@ -1271,7 +1290,7 @@ export function buildFreshHubScene(
 
   // 2 Neat Rows of Ergonomic Linked Waiting Chairs (8 seats inside + 4 outdoor seats)
   const chairMats = {
-    seat: new THREE.MeshStandardMaterial({ color: 0x0f294a, roughness: 0.78 }),
+    seat: new THREE.MeshStandardMaterial({ color: 0x096b75, roughness: 0.64 }),
     frame: darkMetalMat,
     arm: chromeMat,
   };
@@ -1288,7 +1307,7 @@ export function buildFreshHubScene(
     new THREE.BoxGeometry(0.12, 0.88, 1.75),
     new THREE.MeshStandardMaterial({
       map: opsTex,
-      emissive: 0x0ea5e9,
+      emissive: 0x14b8a6,
       emissiveMap: opsTex,
       emissiveIntensity: 0.52,
     }),
@@ -1300,7 +1319,7 @@ export function buildFreshHubScene(
     new THREE.BoxGeometry(0.1, 0.48, 2.0),
     new THREE.MeshStandardMaterial({
       map: signWaiting,
-      emissive: 0x0284c7,
+      emissive: 0x0d9488,
       emissiveMap: signWaiting,
       emissiveIntensity: 0.36,
     }),
@@ -1328,7 +1347,7 @@ export function buildFreshHubScene(
       new THREE.PlaneGeometry(0.56, 0.84),
       new THREE.MeshStandardMaterial({
         map: kioskTex,
-        emissive: 0x38bdf8,
+        emissive: 0x2dd4bf,
         emissiveMap: kioskTex,
         emissiveIntensity: 0.55,
       }),
@@ -1368,7 +1387,7 @@ export function buildFreshHubScene(
       new THREE.PlaneGeometry(0.64, 1.4),
       new THREE.MeshStandardMaterial({
         map: kioskTex,
-        emissive: 0x38bdf8,
+        emissive: 0x2dd4bf,
         emissiveMap: kioskTex,
         emissiveIntensity: 0.4,
       }),
@@ -1383,17 +1402,17 @@ export function buildFreshHubScene(
   bike.rotation.y = Math.PI / 2;
   root.add(bike);
 
-  const scoot1 = buildScooter(0x38bdf8);
+  const scoot1 = buildScooter(0x00e5df);
   scoot1.position.set(5.4, -0.02, 9.45);
   scoot1.rotation.y = -0.35;
   root.add(scoot1);
 
-  const scoot2 = buildScooter(0x0f294a);
+  const scoot2 = buildScooter(0x087580);
   scoot2.position.set(6.75, -0.02, 9.45);
   scoot2.rotation.y = -0.3;
   root.add(scoot2);
 
-  const scoot3 = buildScooter(0x0284c7);
+  const scoot3 = buildScooter(0x00b8c4);
   scoot3.position.set(-10.95, -0.02, 2.2);
   scoot3.rotation.y = Math.PI / 2;
   root.add(scoot3);
@@ -1417,23 +1436,23 @@ export function buildFreshHubScene(
   });
 
   // --- 9. LIVING STYLIZED ACTORS ---
-  const runner = buildStylizedPerson(0x0284c7, 0x0f172a);
+  const runner = buildStylizedPerson(0x008c96, 0x0f172a);
   runner.position.set(-3.6, 0.06, -1.0);
   runner.rotation.y = Math.PI / 2;
   root.add(runner);
   actors.push({ group: runner, baseX: -3.6, baseZ: -1.0, phase: 0, mode: 'walk_x', amplitude: 1.5, speed: 0.68 });
 
-  const commuter = buildStylizedPerson(0xf8fafc, 0x1e3a8a);
+  const commuter = buildStylizedPerson(0xf0fcfc, 0x085f6b);
   commuter.position.set(-1.3, 0.06, 5.8);
   root.add(commuter);
   actors.push({ group: commuter, baseX: -1.3, baseZ: 5.8, phase: 1.4, mode: 'walk_z', amplitude: 0.55, speed: 0.5 });
 
-  const staff = buildStylizedPerson(0x0f294a, 0x334155);
+  const staff = buildStylizedPerson(0x065c66, 0x1e293b);
   staff.position.set(2.1, 0.06, 1.05);
   root.add(staff);
   actors.push({ group: staff, baseX: 2.1, baseZ: 1.05, phase: 0.5, mode: 'bob', amplitude: 0.03, speed: 1.6 });
 
-  const guest = buildStylizedPerson(0x38bdf8, 0x1e293b);
+  const guest = buildStylizedPerson(0x00cfc9, 0x1e293b);
   guest.position.set(7.4, 0.06, -3.5);
   guest.rotation.y = Math.PI / 2;
   root.add(guest);
@@ -1443,10 +1462,10 @@ export function buildFreshHubScene(
   const selectionRing = new THREE.Mesh(
     new THREE.RingGeometry(1.15, 1.38, 32),
     new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: 0x00fff0,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.96,
     }),
   );
   selectionRing.rotation.x = -Math.PI / 2;

@@ -84,7 +84,7 @@ export function AdminDashboardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#08182E]/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#005864]/40 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Dashboard Operasional Admin FreshHub"
@@ -95,7 +95,7 @@ export function AdminDashboardModal({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.98 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="hud-glass fresh-scroll flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl text-[#0F294A] dark:text-slate-100"
+        className="hud-glass fresh-scroll flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl text-[#00717D] dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -122,7 +122,7 @@ export function AdminDashboardModal({
               className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                 hubState.manualFallback
                   ? 'border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-600 dark:bg-amber-950/70 dark:text-amber-200'
-                  : 'border-slate-300 bg-white text-[#0F294A] hover:border-[#38BDF8] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+                  : 'border-slate-300 bg-white text-[#00717D] hover:border-[#00EFEA] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
               }`}
             >
               <Power className="h-3.5 w-3.5" />
@@ -131,7 +131,7 @@ export function AdminDashboardModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-[#0F294A] dark:text-slate-300 dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-[#00717D] dark:text-slate-300 dark:hover:bg-white/10"
               aria-label="Tutup dashboard admin"
             >
               <X className="h-5 w-5" />
@@ -140,7 +140,7 @@ export function AdminDashboardModal({
         </div>
 
         {/* Summary KPI Strip */}
-        <div className="grid grid-cols-2 gap-3 border-b border-slate-200/70 bg-slate-50/70 px-6 py-3 text-xs sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-900/50">
+        <div className="grid grid-cols-2 gap-3 border-b border-slate-200/70 bg-slate-50/70 px-6 py-3 text-xs sm:grid-cols-4 dark:border-slate-800 dark:bg-[#084A58]/50">
           <div>
             <span className="text-slate-500 dark:text-slate-400">Bilik Tersedia</span>
             <p className="font-mono-num text-lg font-bold text-emerald-700 dark:text-emerald-400">
@@ -155,7 +155,7 @@ export function AdminDashboardModal({
           </div>
           <div>
             <span className="text-slate-500 dark:text-slate-400">Menunggu Persetujuan</span>
-            <p className="font-mono-num text-lg font-bold text-[#0284C7] dark:text-[#38BDF8]">
+            <p className="font-mono-num text-lg font-bold text-[#009DA8] dark:text-[#00DDD6]">
               {hubState.summary.pendingApprovals}
             </p>
           </div>
@@ -183,8 +183,8 @@ export function AdminDashboardModal({
               onClick={() => setTab(id)}
               className={`whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-semibold transition ${
                 tab === id
-                  ? 'border-[#0284C7] text-[#0F294A] dark:border-[#38BDF8] dark:text-white'
-                  : 'border-transparent text-slate-500 hover:text-[#0F294A] dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'border-[#00C8C4] text-[#00717D] dark:border-[#00EFEA] dark:text-white'
+                  : 'border-transparent text-slate-500 hover:text-[#00717D] dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               {label}
@@ -199,13 +199,13 @@ export function AdminDashboardModal({
               className={`mb-4 flex items-start gap-2 rounded-xl px-4 py-2.5 text-xs font-medium ${
                 notice.isError
                   ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                  : 'bg-sky-50 text-[#0F294A] dark:bg-sky-950/60 dark:text-sky-200'
+                  : 'bg-cyan-50 text-[#00717D] dark:bg-[#007B8A]/45 dark:text-cyan-100'
               }`}
             >
               {notice.isError ? (
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               ) : (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0284C7] dark:text-[#38BDF8]" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#009DA8] dark:text-[#00DDD6]" />
               )}
               <span>{notice.text}</span>
             </div>
@@ -223,7 +223,7 @@ export function AdminDashboardModal({
                     className={`flex flex-col justify-between rounded-xl border p-4 ${
                       overdue
                         ? 'border-red-300 bg-red-50/70 dark:border-red-800 dark:bg-red-950/30'
-                        : 'border-slate-200 bg-white/85 dark:border-slate-700/80 dark:bg-slate-900/70'
+                        : 'border-slate-200 bg-white/85 dark:border-slate-700/80 dark:bg-[#084A58]/70'
                     }`}
                   >
                     <div>
@@ -241,7 +241,7 @@ export function AdminDashboardModal({
                           {statusLabelId(booth.status)}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] font-medium text-[#0284C7] dark:text-[#38BDF8]">
+                      <p className="mt-0.5 text-[11px] font-medium text-[#009DA8] dark:text-[#00DDD6]">
                         {booth.gender === 'female' ? 'Wanita' : 'Pria'} ·{' '}
                         {booth.bookingMode === 'advance' ? 'Booking Tanggal' : 'Walk-In'}
                       </p>
@@ -309,10 +309,10 @@ export function AdminDashboardModal({
               })}
               </div>
               <div className="mt-6 grid gap-4 lg:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70">
+                <div className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-[#084A58]/70">
                   <div className="mb-2 flex items-center justify-between">
                     <h3 className="text-sm font-bold">Antrean Daftar Tunggu Aktif</h3>
-                    <span className="font-mono-num text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                    <span className="font-mono-num text-xs font-semibold text-[#009DA8] dark:text-[#00DDD6]">
                       {activeWaitlist.length} orang
                     </span>
                   </div>
@@ -344,10 +344,10 @@ export function AdminDashboardModal({
                   )}
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70">
+                <div className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-[#084A58]/70">
                   <div className="mb-2 flex items-center justify-between">
                     <h3 className="text-sm font-bold">Pesanan Terbaru</h3>
-                    <span className="font-mono-num text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                    <span className="font-mono-num text-xs font-semibold text-[#009DA8] dark:text-[#00DDD6]">
                       {hubState.bookings.length} total
                     </span>
                   </div>
@@ -365,7 +365,7 @@ export function AdminDashboardModal({
                             {bk.code} · {bk.bookingDate} {bk.bookingTimeSlot}
                           </p>
                         </div>
-                        <span className="font-mono-num font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                        <span className="font-mono-num font-bold text-[#009DA8] dark:text-[#00DDD6]">
                           {bk.paidWithFreshPass && bk.finalPrice === 0
                             ? 'FreshPass'
                             : formatRupiah(bk.finalPrice)}
@@ -386,7 +386,7 @@ export function AdminDashboardModal({
                   {hubState.restockDrafts.map((draft) => (
                     <div
                       key={draft.id}
-                      className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70"
+                      className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-[#084A58]/70"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -411,7 +411,7 @@ export function AdminDashboardModal({
                                 `Restock ${draft.itemName} disetujui dan stok otomatis diperbarui.`,
                               )
                             }
-                            className="rounded-lg bg-[#0F294A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#173a66] dark:bg-[#38BDF8] dark:text-[#08182E]"
+                            className="rounded-lg bg-[#00DDD6] px-3 py-1.5 text-xs font-semibold text-[#033338] hover:bg-[#00EFEA] dark:bg-[#00EFEA] dark:text-[#033338]"
                           >
                             Setujui Restock
                           </button>
@@ -451,7 +451,7 @@ export function AdminDashboardModal({
                           </div>
                           <div className="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                             <div
-                              className={`h-full rounded-full ${low ? 'bg-red-500' : 'bg-[#0284C7] dark:bg-[#38BDF8]'}`}
+                              className={`h-full rounded-full ${low ? 'bg-red-500' : 'bg-[#00CFCB] dark:bg-[#00EFEA]'}`}
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -463,7 +463,7 @@ export function AdminDashboardModal({
               </div>
 
               <div className="space-y-4">
-                <div className="rounded-xl border border-sky-200 bg-sky-50/75 p-4 dark:border-sky-800 dark:bg-sky-950/40">
+                <div className="rounded-xl border border-cyan-300/75 bg-cyan-50/75 p-4 dark:border-cyan-400/40 dark:bg-[#007B8A]/30">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-bold">Algoritma Harga Keramaian (Live)</h3>
@@ -471,7 +471,7 @@ export function AdminDashboardModal({
                         {hubState.demandPricing.formulaNote}
                       </p>
                     </div>
-                    <span className="font-mono-num text-lg font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <span className="font-mono-num text-lg font-bold text-[#009DA8] dark:text-[#00DDD6]">
                       {hubState.demandPricing.adjustmentPercent > 0
                         ? `+${hubState.demandPricing.adjustmentPercent}%`
                         : `${hubState.demandPricing.adjustmentPercent}%`}
@@ -504,13 +504,13 @@ export function AdminDashboardModal({
                               : `Simulasi keramaian disetel ke ${val}% — harga katalog otomatis disesuaikan.`,
                           )
                         }
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0F294A] hover:border-[#0284C7] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#00717D] hover:border-[#00C8C4] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                       >
                         {label}
                       </button>
                     ))}
                   </div>
-                  <div className="mt-3 border-t border-sky-200/80 pt-3 dark:border-sky-800/80">
+                  <div className="mt-3 border-t border-cyan-200/85 pt-3 dark:border-cyan-400/35">
                     <p className="mb-1.5 text-[11px] font-bold">
                       Atur Batas Tarif Mandi (Min–Maks)
                     </p>
@@ -524,7 +524,7 @@ export function AdminDashboardModal({
                           max={50000}
                           value={minTariffInput}
                           onChange={(e) => setMinTariffInput(e.target.value)}
-                          className="font-mono-num w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-[#0F294A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          className="font-mono-num w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-[#00717D] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </label>
                       <label className="flex items-center gap-1 text-[11px]">
@@ -536,7 +536,7 @@ export function AdminDashboardModal({
                           max={60000}
                           value={maxTariffInput}
                           onChange={(e) => setMaxTariffInput(e.target.value)}
-                          className="font-mono-num w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-[#0F294A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          className="font-mono-num w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-[#00717D] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </label>
                       <button
@@ -558,7 +558,7 @@ export function AdminDashboardModal({
                             `Batas tarif mandi diperbarui ke ${formatRupiah(minVal)}–${formatRupiah(maxVal)}.`,
                           );
                         }}
-                        className="rounded-lg bg-[#0F294A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#173a66] dark:bg-[#38BDF8] dark:text-[#08182E]"
+                        className="rounded-lg bg-[#00DDD6] px-3 py-1.5 text-[11px] font-semibold text-[#033338] hover:bg-[#00EFEA] dark:bg-[#00EFEA] dark:text-[#033338]"
                       >
                         Simpan Batas Tarif
                       </button>
@@ -571,7 +571,7 @@ export function AdminDashboardModal({
                   {hubState.pricingProposals.map((prc) => (
                     <div
                       key={prc.id}
-                      className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70"
+                      className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-[#084A58]/70"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -580,7 +580,7 @@ export function AdminDashboardModal({
                             {prc.timeWindow} · {prc.status === 'pending' ? 'Menunggu Persetujuan' : prc.status === 'approved' ? 'AKTIF' : 'Ditolak'}
                           </p>
                         </div>
-                        <span className="font-mono-num text-xl font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                        <span className="font-mono-num text-xl font-bold text-[#009DA8] dark:text-[#00DDD6]">
                           -{prc.discountPercent}%
                         </span>
                       </div>
@@ -600,7 +600,7 @@ export function AdminDashboardModal({
                                 `Promo "${prc.title}" disetujui dan langsung aktif di katalog booking.`,
                               )
                             }
-                            className="rounded-lg bg-[#0F294A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#173a66] dark:bg-[#38BDF8] dark:text-[#08182E]"
+                            className="rounded-lg bg-[#00DDD6] px-3 py-1.5 text-xs font-semibold text-[#033338] hover:bg-[#00EFEA] dark:bg-[#00EFEA] dark:text-[#033338]"
                           >
                             Setujui &amp; Aktifkan Promo
                           </button>
@@ -641,7 +641,7 @@ export function AdminDashboardModal({
                   {hubState.ratings.slice(0, 4).map((rt) => (
                     <div
                       key={rt.id}
-                      className="rounded-lg border border-amber-200/70 bg-white/85 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900/70"
+                      className="rounded-lg border border-amber-200/70 bg-white/85 px-3 py-2 text-xs dark:border-slate-700 dark:bg-[#084A58]/70"
                     >
                       <div className="flex justify-between font-semibold">
                         <span>{rt.userName}</span>
@@ -667,7 +667,7 @@ export function AdminDashboardModal({
                     return (
                       <div
                         key={tkt.id}
-                        className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70"
+                        className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-[#084A58]/70"
                       >
                         <div className="max-w-xl">
                           <p className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
@@ -699,7 +699,7 @@ export function AdminDashboardModal({
                                   onChange={(e) =>
                                     setRefundDrafts((prev) => ({ ...prev, [tkt.id]: e.target.value }))
                                   }
-                                  className="font-mono-num w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-[#0F294A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                  className="font-mono-num w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-[#00717D] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                                 />
                               </label>
                             )}
@@ -745,9 +745,9 @@ export function AdminDashboardModal({
 
           {tab === 'ai_log' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50/80 p-4 dark:border-sky-800 dark:bg-sky-950/40">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-300/75 bg-cyan-50/80 p-4 dark:border-cyan-400/40 dark:bg-[#007B8A]/30">
                 <div className="flex items-start gap-2.5">
-                  <Cpu className="mt-0.5 h-5 w-5 shrink-0 text-[#0284C7] dark:text-[#38BDF8]" />
+                  <Cpu className="mt-0.5 h-5 w-5 shrink-0 text-[#009DA8] dark:text-[#00DDD6]" />
                   <div>
                     <h3 className="text-sm font-bold">
                       Transparansi Multi-Agent Orchestrator (1 Orkestrator + 5 Sub-Agen)
@@ -761,18 +761,18 @@ export function AdminDashboardModal({
                   type="button"
                   disabled={busyKey === 'ai-cycle' || hubState.manualFallback}
                   onClick={handleRunAiCycle}
-                  className="flex items-center gap-1.5 rounded-xl bg-[#0F294A] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#173a66] disabled:opacity-50 dark:bg-[#38BDF8] dark:text-[#08182E]"
+                  className="flex items-center gap-1.5 rounded-xl bg-[#00DDD6] px-3.5 py-2 text-xs font-semibold text-[#033338] transition hover:bg-[#00EFEA] disabled:opacity-50 dark:bg-[#00EFEA] dark:text-[#033338]"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${busyKey === 'ai-cycle' ? 'animate-spin' : ''}`} />
                   {busyKey === 'ai-cycle' ? 'Menjalankan Audit...' : 'Jalankan Siklus Audit AI'}
                 </button>
               </div>
 
-              <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white/85 dark:divide-slate-700/80 dark:border-slate-700/80 dark:bg-slate-900/70">
+              <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white/85 dark:divide-slate-700/80 dark:border-slate-700/80 dark:bg-[#084A58]/70">
                 {hubState.aiLogs.map((log) => (
                   <div key={log.id} className="p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-[#0F294A] dark:text-[#38BDF8]">
+                      <span className="font-semibold text-[#00717D] dark:text-[#00DDD6]">
                         {log.agent}
                         <span className="mx-1.5 text-slate-400">·</span>
                         <span
@@ -782,7 +782,7 @@ export function AdminDashboardModal({
                               : log.authority === 'escalated'
                                 ? 'text-amber-700 dark:text-amber-400'
                                 : log.authority === 'awaiting_human'
-                                  ? 'text-sky-700 dark:text-sky-300'
+                                  ? 'text-[#007F8C] dark:text-[#66FFF7]'
                                   : 'text-emerald-700 dark:text-emerald-400'
                           }
                         >

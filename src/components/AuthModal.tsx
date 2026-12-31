@@ -48,7 +48,7 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#08182E]/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#005864]/40 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Masuk atau Daftar FreshHub"
@@ -59,7 +59,7 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.98 }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="hud-glass w-full max-w-md rounded-2xl p-6 text-[#0F294A] dark:text-slate-100"
+        className="hud-glass w-full max-w-md rounded-2xl p-6 text-[#00717D] dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
@@ -74,7 +74,7 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-[#0F294A] dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-[#00717D] dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
             aria-label="Tutup"
           >
             <X className="h-5 w-5" />
@@ -90,8 +90,8 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
             }}
             className={`rounded-lg py-2 text-sm font-semibold transition-colors ${
               mode === 'login'
-                ? 'bg-white text-[#0F294A] shadow-sm dark:bg-[#0F294A] dark:text-white'
-                : 'text-slate-600 hover:text-[#0F294A] dark:text-slate-300'
+                ? 'bg-white text-[#007B87] shadow-sm dark:bg-[#00EFEA] dark:text-[#033338]'
+                : 'text-slate-600 hover:text-[#00717D] dark:text-slate-300'
             }`}
           >
             Masuk
@@ -104,8 +104,8 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
             }}
             className={`rounded-lg py-2 text-sm font-semibold transition-colors ${
               mode === 'register'
-                ? 'bg-white text-[#0F294A] shadow-sm dark:bg-[#0F294A] dark:text-white'
-                : 'text-slate-600 hover:text-[#0F294A] dark:text-slate-300'
+                ? 'bg-white text-[#007B87] shadow-sm dark:bg-[#00EFEA] dark:text-[#033338]'
+                : 'text-slate-600 hover:text-[#00717D] dark:text-slate-300'
             }`}
           >
             Daftar Baru
@@ -117,17 +117,17 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
             <button
               type="button"
               onClick={() => quickFill('customer')}
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-300/80 bg-white/80 px-3 py-2 text-xs font-medium text-[#0F294A] transition-colors hover:border-[#38BDF8] dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200"
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-300/80 bg-white/80 px-3 py-2 text-xs font-medium text-[#00717D] transition-colors hover:border-[#00EFEA] dark:border-slate-700 dark:bg-[#084A58]/70 dark:text-slate-200"
             >
-              <UserCheck className="h-3.5 w-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
+              <UserCheck className="h-3.5 w-3.5 text-[#009DA8] dark:text-[#00DDD6]" />
               Akun Pelanggan
             </button>
             <button
               type="button"
               onClick={() => quickFill('admin')}
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-300/80 bg-white/80 px-3 py-2 text-xs font-medium text-[#0F294A] transition-colors hover:border-[#38BDF8] dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200"
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-300/80 bg-white/80 px-3 py-2 text-xs font-medium text-[#00717D] transition-colors hover:border-[#00EFEA] dark:border-slate-700 dark:bg-[#084A58]/70 dark:text-slate-200"
             >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[#009DA8] dark:text-[#00DDD6]" />
               Akun Admin / Staf
             </button>
           </div>
@@ -145,7 +145,7 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Contoh: Raka Pratama"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0F294A] outline-none transition focus:border-[#0284C7] focus:ring-2 focus:ring-[#38BDF8]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#00717D] outline-none transition focus:border-[#00C8C4] focus:ring-2 focus:ring-[#00EFEA]/45 dark:border-slate-700 dark:bg-[#084A58] dark:text-slate-100"
               />
             </div>
           )}
@@ -160,7 +160,7 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nama@email.com"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0F294A] outline-none transition focus:border-[#0284C7] focus:ring-2 focus:ring-[#38BDF8]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#00717D] outline-none transition focus:border-[#00C8C4] focus:ring-2 focus:ring-[#00EFEA]/45 dark:border-slate-700 dark:bg-[#084A58] dark:text-slate-100"
             />
           </div>
 
@@ -175,7 +175,7 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimal 6 karakter"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0F294A] outline-none transition focus:border-[#0284C7] focus:ring-2 focus:ring-[#38BDF8]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#00717D] outline-none transition focus:border-[#00C8C4] focus:ring-2 focus:ring-[#00EFEA]/45 dark:border-slate-700 dark:bg-[#084A58] dark:text-slate-100"
             />
           </div>
 
@@ -188,7 +188,7 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-[#0F294A] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#173a66] disabled:opacity-60 dark:bg-[#38BDF8] dark:text-[#08182E] dark:hover:bg-[#7dd3fc]"
+            className="w-full rounded-xl bg-[#00DDD6] px-4 py-3 text-sm font-semibold text-[#033338] transition hover:bg-[#00EFEA] disabled:opacity-60 dark:bg-[#00EFEA] dark:text-[#033338] dark:hover:bg-[#66FFF7]"
           >
             {loading
               ? 'Memproses...'

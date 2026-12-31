@@ -64,7 +64,7 @@ export function ZoneInspector({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 28 }}
       transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-      className="hud-glass fresh-scroll fixed right-4 top-20 z-30 max-h-[calc(100vh-7rem)] w-[min(350px,calc(100vw-2rem))] overflow-y-auto rounded-2xl p-5 text-[#0F294A] dark:text-slate-100"
+      className="hud-glass fresh-scroll fixed right-4 top-20 z-30 max-h-[calc(100vh-7rem)] w-[min(350px,calc(100vw-2rem))] overflow-y-auto rounded-2xl p-5 text-[#00717D] dark:text-slate-100"
       aria-label={`Detail ${zone.name}`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -77,7 +77,7 @@ export function ZoneInspector({
         <button
           type="button"
           onClick={onClose}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-[#0F294A] dark:text-slate-300 dark:hover:bg-white/10"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-[#00717D] dark:text-slate-300 dark:hover:bg-white/10"
           aria-label="Tutup detail zona"
         >
           <X className="h-4 w-4" />
@@ -112,7 +112,7 @@ export function ZoneInspector({
             </div>
             <div className="rounded-xl bg-slate-100/90 p-2.5 dark:bg-slate-800/70">
               <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                <CalendarClock className="h-3.5 w-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
+                <CalendarClock className="h-3.5 w-3.5 text-[#009DA8] dark:text-[#00DDD6]" />
                 Sistem Kuota
               </span>
               <p className="mt-1 text-xs font-semibold">
@@ -145,7 +145,7 @@ export function ZoneInspector({
         {zone.kind === 'locker' && (
           <div className="col-span-2 flex items-center justify-between rounded-xl bg-slate-100/90 p-3 dark:bg-slate-800/70">
             <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-              <Lock className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+              <Lock className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
               Slot Loker Kosong
             </span>
             <span className="font-mono-num text-sm font-bold">
@@ -158,7 +158,7 @@ export function ZoneInspector({
           <div className="col-span-2 rounded-xl bg-slate-100/90 p-3 dark:bg-slate-800/70">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-                <ShoppingBag className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                <ShoppingBag className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
                 Mesin Otomatis &amp; Instan
               </span>
               <span className="font-mono-num text-xs font-bold text-emerald-700 dark:text-emerald-400">
@@ -172,9 +172,9 @@ export function ZoneInspector({
         )}
 
         {zone.kind === 'lounge' && (
-          <div className="col-span-2 flex items-center justify-between rounded-xl bg-sky-50/90 p-3 text-[#0F294A] dark:bg-sky-950/45 dark:text-sky-200">
+          <div className="col-span-2 flex items-center justify-between rounded-xl bg-cyan-50/90 p-3 text-[#00717D] dark:bg-[#007B8A]/35 dark:text-cyan-100">
             <span className="flex items-center gap-1.5 font-semibold">
-              <Sparkles className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+              <Sparkles className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
               Recharge Lounge &amp; Vending
             </span>
             <span className="font-mono-num text-sm font-bold">
@@ -186,7 +186,7 @@ export function ZoneInspector({
         {zone.kind === 'waiting' && (
           <div className="col-span-2 flex items-center justify-between rounded-xl bg-slate-100/90 p-3 dark:bg-slate-800/70">
             <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-              <Armchair className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+              <Armchair className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
               Kursi Tunggu Ergonomis
             </span>
             <span className="font-mono-num text-sm font-bold">
@@ -210,7 +210,7 @@ export function ZoneInspector({
       )}
 
       {zone.otwActive && (
-        <div className="mt-3 rounded-xl bg-sky-50 px-3 py-2 text-xs font-medium text-[#0284C7] dark:bg-sky-950/50 dark:text-[#7dd3fc]">
+        <div className="mt-3 rounded-xl bg-cyan-50 px-3 py-2 text-xs font-medium text-[#009DA8] dark:bg-[#007B8A]/40 dark:text-[#66FFF7]">
           Sinkron kedatangan aktif (ETA {zone.otwEtaMinutes ?? 8} menit). Water heater disiapkan 39°C.
         </div>
       )}
@@ -220,7 +220,7 @@ export function ZoneInspector({
           <button
             type="button"
             onClick={() => onBookZone(zone)}
-            className="w-full rounded-xl bg-[#0F294A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173a66] dark:bg-[#38BDF8] dark:text-[#08182E] dark:hover:bg-[#7dd3fc]"
+            className="w-full rounded-xl bg-[#00DDD6] px-4 py-2.5 text-sm font-semibold text-[#033338] transition hover:bg-[#00EFEA] dark:bg-[#00EFEA] dark:text-[#033338] dark:hover:bg-[#66FFF7]"
           >
             {zone.kind === 'shower' && zone.bookingMode === 'advance'
               ? 'Booking Jauh Hari (Pilih Tanggal)'
@@ -235,9 +235,9 @@ export function ZoneInspector({
             type="button"
             disabled={otwLoading}
             onClick={() => onTriggerOtw(zone.id)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#0284C7]/35 bg-sky-50/90 px-4 py-2.5 text-sm font-semibold text-[#0F294A] transition hover:bg-sky-100 disabled:opacity-60 dark:border-[#38BDF8]/40 dark:bg-sky-950/40 dark:text-[#BAE6FD] dark:hover:bg-sky-900/50"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#00C8C4]/50 bg-cyan-50/90 px-4 py-2.5 text-sm font-semibold text-[#00717D] transition hover:bg-cyan-100 disabled:opacity-60 dark:border-[#00EFEA]/55 dark:bg-[#007B8A]/30 dark:text-[#99FFF9] dark:hover:bg-[#0099A8]/45"
           >
-            <Navigation className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+            <Navigation className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
             {otwLoading ? 'Menyinkronkan...' : 'Saya OTW (Sinkron Kedatangan)'}
           </button>
         )}

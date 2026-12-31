@@ -265,7 +265,7 @@ export function CustomerProfileModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#08182E]/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#005864]/40 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Profil Pelanggan FreshHub"
@@ -276,7 +276,7 @@ export function CustomerProfileModal({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.98 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="hud-glass fresh-scroll max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl p-6 text-[#0F294A] dark:text-slate-100"
+        className="hud-glass fresh-scroll max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl p-6 text-[#00717D] dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -299,7 +299,7 @@ export function CustomerProfileModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-[#0F294A] dark:text-slate-300 dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-[#00717D] dark:text-slate-300 dark:hover:bg-white/10"
               aria-label="Tutup profil"
             >
               <X className="h-5 w-5" />
@@ -326,8 +326,8 @@ export function CustomerProfileModal({
               }}
               className={`whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-semibold transition ${
                 tab === id
-                  ? 'border-[#0284C7] text-[#0F294A] dark:border-[#38BDF8] dark:text-white'
-                  : 'border-transparent text-slate-500 hover:text-[#0F294A] dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'border-[#00C8C4] text-[#00717D] dark:border-[#00EFEA] dark:text-white'
+                  : 'border-transparent text-slate-500 hover:text-[#00717D] dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               {label}
@@ -340,10 +340,10 @@ export function CustomerProfileModal({
             className={`mb-4 flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-medium ${
               feedback.isError
                 ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                : 'bg-sky-50 text-[#0F294A] dark:bg-sky-950/60 dark:text-sky-200'
+                : 'bg-cyan-50 text-[#00717D] dark:bg-[#007B8A]/45 dark:text-cyan-100'
             }`}
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0284C7] dark:text-[#38BDF8]" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#009DA8] dark:text-[#00DDD6]" />
             <span>{feedback.text}</span>
           </div>
         )}
@@ -352,7 +352,7 @@ export function CustomerProfileModal({
         {tab === 'profile' && (
           <>
             <div className="mb-5 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-amber-50/90 to-white p-4 dark:border-amber-800/70 dark:from-amber-950/40 dark:to-slate-900/70">
+              <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-amber-50/90 to-white p-4 dark:border-amber-800/70 dark:from-amber-950/40 dark:to-[#084A58]/70">
                 <div className="flex items-center justify-between text-xs font-semibold text-amber-800 dark:text-amber-300">
                   <span>Api Streak</span>
                   <Flame className="h-4 w-4 text-amber-500" />
@@ -368,10 +368,10 @@ export function CustomerProfileModal({
                   Target {nextMilestone} hari → bonus +200 poin
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70">
+              <div className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-[#084A58]/70">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
                   <span>Poin FreshHub</span>
-                  <Award className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                  <Award className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
                 </div>
                 <p className="font-mono-num mt-1.5 text-2xl font-bold">
                   {user.points.toLocaleString('id-ID')}
@@ -380,7 +380,7 @@ export function CustomerProfileModal({
                   Tukar handuk, loker &amp; item vending
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-slate-900/70">
+              <div className="rounded-xl border border-slate-200 bg-white/85 p-4 dark:border-slate-700/80 dark:bg-[#084A58]/70">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
                   <span>Saldo Kredit &amp; Refund</span>
                   <Wallet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
@@ -394,10 +394,10 @@ export function CustomerProfileModal({
               </div>
             </div>
 
-            <div className="mb-6 rounded-2xl border border-sky-200 bg-gradient-to-r from-[#0F294A] to-[#163d6e] p-5 text-white">
+            <div className="mb-6 rounded-2xl border border-[#00EFEA] bg-gradient-to-r from-[#00D8D4] via-[#00EFEA] to-[#34E6FF] p-5 text-[#033338] shadow-[0_8px_28px_rgba(0,239,234,0.28)]">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-medium text-sky-200">
+                  <p className="text-xs font-semibold text-[#04525B]">
                     Keanggotaan FreshPass · Rp399.000/bulan
                   </p>
                   <h3 className="mt-1 text-xl font-bold">
@@ -405,7 +405,7 @@ export function CustomerProfileModal({
                       ? `Sisa Kuota ${user.freshPassQuotaRemaining} / ${user.freshPassQuotaTotal} Mandi`
                       : 'Aktifkan FreshPass (8x Mandi / Bulan)'}
                   </h3>
-                  <p className="mt-1 text-xs text-sky-100/85">
+                  <p className="mt-1 text-xs text-[#044A52]">
                     Diskon sewa handuk &amp; loker 12 jam, bebas lonjakan tarif jam ramai, serta prioritas booking tanggal kalender.
                   </p>
                 </div>
@@ -414,16 +414,16 @@ export function CustomerProfileModal({
                     type="button"
                     disabled={busyId === 'freshpass'}
                     onClick={handleSubscribe}
-                    className="rounded-xl bg-[#38BDF8] px-4 py-2.5 text-sm font-semibold text-[#08182E] transition hover:bg-[#7dd3fc] disabled:opacity-60"
+                    className="rounded-xl bg-[#033338] px-4 py-2.5 text-sm font-semibold text-[#00EFEA] transition hover:bg-[#054A52] disabled:opacity-60"
                   >
                     {busyId === 'freshpass' ? 'Mengaktifkan...' : 'Aktifkan FreshPass'}
                   </button>
                 )}
               </div>
               {user.freshPassActive && (
-                <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-white/15">
+                <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-[#033338]/20">
                   <div
-                    className="h-full rounded-full bg-[#38BDF8] transition-all"
+                    className="h-full rounded-full bg-[#033338] transition-all"
                     style={{ width: `${quotaPct}%` }}
                   />
                 </div>
@@ -440,14 +440,14 @@ export function CustomerProfileModal({
                       onClose();
                       onOpenBooking();
                     }}
-                    className="text-xs font-semibold text-[#0284C7] hover:underline dark:text-[#38BDF8]"
+                    className="text-xs font-semibold text-[#009DA8] hover:underline dark:text-[#00DDD6]"
                   >
                     + Booking Baru
                   </button>
                 </div>
 
                 {bookings.length === 0 ? (
-                  <div className="rounded-xl border border-slate-200 bg-white/70 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
+                  <div className="rounded-xl border border-slate-200 bg-white/70 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-[#084A58]/50 dark:text-slate-400">
                     Belum ada riwayat booking. Pesan Smart Shower atau Paket Fresh &amp; Go pertama Anda.
                   </div>
                 ) : (
@@ -460,13 +460,13 @@ export function CustomerProfileModal({
                           onClick={() => setSelectedQr(bk)}
                           className={`cursor-pointer rounded-xl border p-3.5 transition ${
                             selected
-                              ? 'border-[#0284C7] bg-sky-50/70 dark:border-[#38BDF8] dark:bg-sky-950/40'
-                              : 'border-slate-200 bg-white/80 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900/60'
+                              ? 'border-[#00C8C4] bg-cyan-50/70 dark:border-[#00EFEA] dark:bg-[#007B8A]/30'
+                              : 'border-slate-200 bg-white/80 hover:border-slate-300 dark:border-slate-700 dark:bg-[#084A58]/60'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <p className="font-mono-num text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                              <p className="font-mono-num text-xs font-semibold text-[#009DA8] dark:text-[#00DDD6]">
                                 {bk.code} · {bk.bookingMode === 'advance' ? 'Booking Tanggal' : 'Walk-In'} ·{' '}
                                 {bk.status === 'completed'
                                   ? 'Selesai'
@@ -502,7 +502,7 @@ export function CustomerProfileModal({
                                   e.stopPropagation();
                                   handleOtw(bk);
                                 }}
-                                className="flex items-center gap-1 rounded-lg bg-[#0F294A] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#173a66] dark:bg-[#38BDF8] dark:text-[#08182E]"
+                                className="flex items-center gap-1 rounded-lg bg-[#00DDD6] px-2.5 py-1.5 text-[11px] font-semibold text-[#033338] hover:bg-[#00EFEA] dark:bg-[#00EFEA] dark:text-[#033338]"
                               >
                                 <Navigation className="h-3 w-3" />
                                 Berangkat (OTW)
@@ -534,9 +534,9 @@ export function CustomerProfileModal({
                 )}
               </div>
 
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white/90 p-5 text-center dark:border-slate-700 dark:bg-slate-900/80">
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white/90 p-5 text-center dark:border-slate-700 dark:bg-[#084A58]/80">
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  <QrCode className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                  <QrCode className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
                   Kode QR Check-in Loker &amp; Shower
                 </div>
                 {selectedQr ? (
@@ -568,10 +568,10 @@ export function CustomerProfileModal({
         {/* TAB 2: ANTREAN / DAFTAR TUNGGU + TOMBOL BERANGKAT */}
         {tab === 'queue' && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white/85 p-5 dark:border-slate-700 dark:bg-slate-900/70">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white/85 p-5 dark:border-slate-700 dark:bg-[#084A58]/70">
               <div>
                 <h3 className="flex items-center gap-2 text-base font-bold">
-                  <Clock className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                  <Clock className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
                   Daftar Tunggu (Antrean) Smart Shower
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
@@ -583,7 +583,7 @@ export function CustomerProfileModal({
                   <select
                     value={queueGender}
                     onChange={(e) => setQueueGender(e.target.value as ShowerGender)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0F294A] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#00717D] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
                     <option value="male">Sayap Pria (L1–L4)</option>
                     <option value="female">Sayap Wanita (P1–P4)</option>
@@ -592,7 +592,7 @@ export function CustomerProfileModal({
                     type="button"
                     disabled={busyId === 'wl-join'}
                     onClick={handleJoinWaitlist}
-                    className="rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#173a66] disabled:opacity-60 dark:bg-[#38BDF8] dark:text-[#08182E]"
+                    className="rounded-xl bg-[#00DDD6] px-4 py-2 text-xs font-semibold text-[#033338] transition hover:bg-[#00EFEA] disabled:opacity-60 dark:bg-[#00EFEA] dark:text-[#033338]"
                   >
                     {busyId === 'wl-join' ? 'Mendaftar...' : 'Masuk Daftar Tunggu'}
                   </button>
@@ -601,7 +601,7 @@ export function CustomerProfileModal({
             </div>
 
             {activeWaitlist.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white/70 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
+              <div className="rounded-xl border border-slate-200 bg-white/70 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-[#084A58]/50 dark:text-slate-400">
                 Belum ada antrean saat ini. Semua slot langsung tersedia!
               </div>
             ) : (
@@ -613,12 +613,12 @@ export function CustomerProfileModal({
                       key={entry.id}
                       className={`flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 ${
                         isMine
-                          ? 'border-[#0284C7] bg-sky-50/75 dark:border-[#38BDF8] dark:bg-sky-950/40'
-                          : 'border-slate-200 bg-white/85 dark:border-slate-700 dark:bg-slate-900/65'
+                          ? 'border-[#00C8C4] bg-cyan-50/75 dark:border-[#00EFEA] dark:bg-[#007B8A]/30'
+                          : 'border-slate-200 bg-white/85 dark:border-slate-700 dark:bg-[#084A58]/65'
                       }`}
                     >
                       <div>
-                        <p className="font-mono-num text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                        <p className="font-mono-num text-xs font-semibold text-[#009DA8] dark:text-[#00DDD6]">
                           Posisi #{idx + 1} · {entry.gender === 'female' ? 'Wanita' : 'Pria'} ·{' '}
                           {entry.status === 'otw'
                             ? `Sedang Berangkat (ETA ${entry.etaMinutes ?? 10} mnt)`
@@ -637,7 +637,7 @@ export function CustomerProfileModal({
                             type="button"
                             disabled={busyId === `wl-otw-${entry.id}` || entry.status === 'otw'}
                             onClick={() => handleWaitlistOtw(entry.id)}
-                            className="flex items-center gap-1 rounded-lg bg-[#0F294A] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#173a66] disabled:opacity-55 dark:bg-[#38BDF8] dark:text-[#08182E]"
+                            className="flex items-center gap-1 rounded-lg bg-[#00DDD6] px-3 py-2 text-xs font-semibold text-[#033338] transition hover:bg-[#00EFEA] disabled:opacity-55 dark:bg-[#00EFEA] dark:text-[#033338]"
                           >
                             <Navigation className="h-3.5 w-3.5" />
                             {entry.status === 'otw' ? 'Berangkat Aktif' : 'Berangkat Sekarang'}
@@ -665,7 +665,7 @@ export function CustomerProfileModal({
           <div className="space-y-4">
             <div>
               <h3 className="flex items-center gap-2 text-base font-bold">
-                <Users className="h-4 w-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                <Users className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
                 Komunitas Lari &amp; Jadwal Kegiatan FreshHub
               </h3>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
@@ -681,11 +681,11 @@ export function CustomerProfileModal({
                     className={`flex flex-col justify-between rounded-2xl border p-4 ${
                       joined
                         ? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-700 dark:bg-emerald-950/35'
-                        : 'border-slate-200 bg-white/85 dark:border-slate-700 dark:bg-slate-900/70'
+                        : 'border-slate-200 bg-white/85 dark:border-slate-700 dark:bg-[#084A58]/70'
                     }`}
                   >
                     <div>
-                      <p className="font-mono-num text-[11px] font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                      <p className="font-mono-num text-[11px] font-semibold text-[#009DA8] dark:text-[#00DDD6]">
                         {evt.dateLabel}
                       </p>
                       <h4 className="mt-1 text-base font-bold leading-snug">{evt.title}</h4>
@@ -709,8 +709,8 @@ export function CustomerProfileModal({
                         onClick={() => handleToggleEvent(evt.id, joined)}
                         className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                           joined
-                            ? 'border border-emerald-600 bg-white text-emerald-700 hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-300'
-                            : 'bg-[#0F294A] text-white hover:bg-[#173a66] dark:bg-[#38BDF8] dark:text-[#08182E]'
+                            ? 'border border-emerald-600 bg-white text-emerald-700 hover:bg-emerald-50 dark:bg-[#084A58] dark:text-emerald-300'
+                            : 'bg-[#00DDD6] text-[#033338] hover:bg-[#00EFEA] dark:bg-[#00EFEA] dark:text-[#033338]'
                         }`}
                       >
                         {busyId === `evt-${evt.id}`
@@ -734,7 +734,7 @@ export function CustomerProfileModal({
             <div className="space-y-4">
               <form
                 onSubmit={handleSubmitRating}
-                className="space-y-3 rounded-2xl border border-slate-200 bg-white/85 p-5 dark:border-slate-700 dark:bg-slate-900/70"
+                className="space-y-3 rounded-2xl border border-slate-200 bg-white/85 p-5 dark:border-slate-700 dark:bg-[#084A58]/70"
               >
                 <h3 className="flex items-center gap-2 text-base font-bold">
                   <Star className="h-4 w-4 text-amber-500" />
@@ -764,7 +764,7 @@ export function CustomerProfileModal({
                   <select
                     value={ratingBookingCode}
                     onChange={(e) => setRatingBookingCode(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#0F294A] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#00717D] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
                     <option value="">Ulasan umum (tanpa kode booking)</option>
                     {bookings.map((b) => (
@@ -779,12 +779,12 @@ export function CustomerProfileModal({
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   placeholder="Ceritakan pengalaman mandi, kebersihan bilik, atau water heater..."
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-[#0F294A] outline-none focus:border-[#0284C7] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-[#00717D] outline-none focus:border-[#00C8C4] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 />
                 <button
                   type="submit"
                   disabled={busyId === 'rating-submit'}
-                  className="w-full rounded-xl bg-[#0F294A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#173a66] disabled:opacity-60 dark:bg-[#38BDF8] dark:text-[#08182E]"
+                  className="w-full rounded-xl bg-[#00DDD6] px-4 py-2.5 text-xs font-semibold text-[#033338] hover:bg-[#00EFEA] disabled:opacity-60 dark:bg-[#00EFEA] dark:text-[#033338]"
                 >
                   {busyId === 'rating-submit' ? 'Mengirim...' : 'Kirim Rating (+20 Poin)'}
                 </button>
@@ -797,7 +797,7 @@ export function CustomerProfileModal({
                 {ratings.slice(0, 4).map((rt) => (
                   <div
                     key={rt.id}
-                    className="rounded-xl border border-slate-200 bg-white/75 p-3 text-xs dark:border-slate-700 dark:bg-slate-900/60"
+                    className="rounded-xl border border-slate-200 bg-white/75 p-3 text-xs dark:border-slate-700 dark:bg-[#084A58]/60"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold">{rt.userName}</span>
@@ -814,7 +814,7 @@ export function CustomerProfileModal({
             {/* Complaint / Refund Form */}
             <form
               onSubmit={handleSubmitComplaint}
-              className="flex flex-col justify-between space-y-3 rounded-2xl border border-red-200/80 bg-white/85 p-5 dark:border-red-900/60 dark:bg-slate-900/70"
+              className="flex flex-col justify-between space-y-3 rounded-2xl border border-red-200/80 bg-white/85 p-5 dark:border-red-900/60 dark:bg-[#084A58]/70"
             >
               <div className="space-y-3">
                 <h3 className="flex items-center gap-2 text-base font-bold text-red-700 dark:text-red-400">
@@ -831,7 +831,7 @@ export function CustomerProfileModal({
                     onChange={(e) =>
                       setComplaintCategory(e.target.value as 'refund' | 'complaint' | 'technical')
                     }
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#0F294A] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#00717D] outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
                     <option value="complaint">Keluhan Kebersihan / Layanan</option>
                     <option value="refund">Permintaan Refund Saldo</option>
@@ -845,7 +845,7 @@ export function CustomerProfileModal({
                     value={complaintSummary}
                     onChange={(e) => setComplaintSummary(e.target.value)}
                     placeholder="Contoh: Kode QR belum terbaca di pintu bilik L3, atau mohon refund karena..."
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-[#0F294A] outline-none focus:border-red-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-[#00717D] outline-none focus:border-red-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   />
                 </div>
               </div>

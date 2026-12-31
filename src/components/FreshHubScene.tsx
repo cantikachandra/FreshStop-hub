@@ -34,12 +34,12 @@ const CAMERA_PRESETS: Record<
 const _targetPos = new THREE.Vector3();
 const _targetLook = new THREE.Vector3();
 const _pointer = new THREE.Vector2();
-const _bgDay = new THREE.Color(0xedf3f9);
-const _bgNight = new THREE.Color(0x091628);
-const _skyDay = new THREE.Color(0xe6f2ff);
-const _skyNight = new THREE.Color(0x1e3a5f);
-const _groundDay = new THREE.Color(0xbac8d8);
-const _groundNight = new THREE.Color(0x081322);
+const _bgDay = new THREE.Color(0xcbeae9);
+const _bgNight = new THREE.Color(0x04262e);
+const _skyDay = new THREE.Color(0xdffaf9);
+const _skyNight = new THREE.Color(0x0d7c87);
+const _groundDay = new THREE.Color(0x7cb7b5);
+const _groundNight = new THREE.Color(0x031a20);
 
 interface FreshHubSceneProps {
   zones: HubZone[];
@@ -120,7 +120,7 @@ export function FreshHubScene({
 
     const scene = new THREE.Scene();
     scene.background = _bgDay.clone();
-    scene.fog = new THREE.Fog(0xedf3f9, 44, 92);
+    scene.fog = new THREE.Fog(0xcbeae9, 44, 92);
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
@@ -149,11 +149,11 @@ export function FreshHubScene({
       transitionRef.current.active = false;
     });
 
-    // Studio 3-point lighting rig
-    const hemi = new THREE.HemisphereLight(0xe6f2ff, 0xbac8d8, 0.95);
+    // Studio 3-point lighting rig balanced for gradient tosca depth
+    const hemi = new THREE.HemisphereLight(0xdffaf9, 0x7cb7b5, 0.88);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.55);
+    const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.68);
     keyLight.position.set(-16, 26, 18);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.set(2048, 2048);
@@ -167,7 +167,7 @@ export function FreshHubScene({
     keyLight.shadow.normalBias = 0.03;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.65);
+    const rimLight = new THREE.DirectionalLight(0x00f5eb, 0.62);
     rimLight.position.set(18, 12, -16);
     scene.add(rimLight);
 
@@ -326,10 +326,10 @@ export function FreshHubScene({
       }
       hemi.color.lerpColors(_skyDay, _skyNight, nightLerp);
       hemi.groundColor.lerpColors(_groundDay, _groundNight, nightLerp);
-      hemi.intensity = THREE.MathUtils.lerp(0.95, 0.35, nightLerp);
-      keyLight.intensity = THREE.MathUtils.lerp(1.55, 0.38, nightLerp);
-      rimLight.intensity = THREE.MathUtils.lerp(0.65, 0.95, nightLerp);
-      renderer.toneMappingExposure = THREE.MathUtils.lerp(1.08, 0.96, nightLerp);
+      hemi.intensity = THREE.MathUtils.lerp(0.88, 0.32, nightLerp);
+      keyLight.intensity = THREE.MathUtils.lerp(1.68, 0.36, nightLerp);
+      rimLight.intensity = THREE.MathUtils.lerp(0.62, 1.05, nightLerp);
+      renderer.toneMappingExposure = THREE.MathUtils.lerp(1.06, 0.96, nightLerp);
 
       hubRefs.interiorLights.forEach((pt, idx) => {
         const dayVal = idx < 2 ? 2.5 : 1.8;
@@ -337,7 +337,7 @@ export function FreshHubScene({
         pt.intensity = THREE.MathUtils.lerp(dayVal, nightVal, nightLerp);
       });
       hubRefs.coveMaterials.forEach((mat) => {
-        mat.emissiveIntensity = THREE.MathUtils.lerp(1.15, 2.25, nightLerp);
+        mat.emissiveIntensity = THREE.MathUtils.lerp(1.35, 2.3, nightLerp);
       });
 
       // Smooth camera preset damping
@@ -385,7 +385,7 @@ export function FreshHubScene({
 
   if (contextLost) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-[#EDF3F9] dark:bg-[#091628] p-6 text-center">
+      <div className="flex h-full w-full items-center justify-center bg-[#DCFAF9] dark:bg-[#083B47] p-6 text-center">
         <div className="hud-glass max-w-md rounded-2xl p-6">
           <img
             src="/assets/aistudio/Gemini_Generated_Image_c2cd0a6bfd115240_7a95b2d4.jpeg"
@@ -393,7 +393,7 @@ export function FreshHubScene({
             className="mb-4 w-full rounded-xl object-cover"
             referrerPolicy="no-referrer"
           />
-          <p className="text-sm font-medium text-[#0F294A] dark:text-slate-100">
+          <p className="text-sm font-medium text-[#007E8A] dark:text-cyan-100">
             Konteks WebGL sedang dipulihkan. Gunakan pratinjau di atas sambil menunggu tampilan 3D aktif kembali.
           </p>
         </div>

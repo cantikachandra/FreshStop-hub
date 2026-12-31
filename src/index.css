@@ -4,25 +4,25 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-fresh-white: #F8FAFC;
-  --color-fresh-navy: #0F294A;
-  --color-fresh-navy-deep: #08182E;
-  --color-fresh-cyan: #38BDF8;
-  --color-fresh-cyan-dark: #0284C7;
+  --color-fresh-white: #ECFEFD;
+  --color-fresh-navy: #00A6B2;
+  --color-fresh-navy-deep: #007A85;
+  --color-fresh-cyan: #00EFEA;
+  --color-fresh-cyan-dark: #00BFC7;
 }
 
 :root {
   color-scheme: light;
-  --surface-panel: rgba(248, 250, 252, 0.92);
-  --surface-border: rgba(15, 41, 74, 0.12);
-  --surface-shadow: 0 20px 50px -18px rgba(15, 41, 74, 0.22);
+  --surface-panel: rgba(235, 254, 253, 0.92);
+  --surface-border: rgba(0, 212, 208, 0.42);
+  --surface-shadow: 0 20px 50px -18px rgba(0, 190, 198, 0.30);
 }
 
 .dark {
   color-scheme: dark;
-  --surface-panel: rgba(11, 28, 52, 0.92);
-  --surface-border: rgba(56, 189, 248, 0.22);
-  --surface-shadow: 0 24px 60px -16px rgba(2, 12, 28, 0.65);
+  --surface-panel: rgba(7, 62, 74, 0.90);
+  --surface-border: rgba(0, 255, 240, 0.42);
+  --surface-shadow: 0 24px 60px -16px rgba(0, 210, 208, 0.22);
 }
 
 html,
@@ -40,15 +40,15 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-/* Crisp glass-inspired surface without expensive WebGL backdrop-blur stalls */
+/* Crisp glass-inspired surface with subtle neon cyan glow without WebGL backdrop-blur stalls */
 .hud-glass {
   background: var(--surface-panel);
   border: 1px solid var(--surface-border);
-  box-shadow: var(--surface-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow: var(--surface-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .dark .hud-glass {
-  box-shadow: var(--surface-shadow), inset 0 1px 0 rgba(186, 230, 253, 0.12);
+  box-shadow: var(--surface-shadow), inset 0 1px 0 rgba(102, 255, 247, 0.24);
 }
 
 /* Subtle custom scrollbars for drawers and logs */
@@ -62,12 +62,12 @@ body,
 }
 
 .fresh-scroll::-webkit-scrollbar-thumb {
-  background: rgba(15, 41, 74, 0.22);
+  background: rgba(0, 200, 204, 0.42);
   border-radius: 9999px;
 }
 
 .dark .fresh-scroll::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.28);
+  background: rgba(0, 255, 240, 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {
