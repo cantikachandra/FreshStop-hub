@@ -86,8 +86,8 @@ export function createWoodTexture(anisotropy: number, repeat: [number, number] =
 
 export function createToscaGradientTexture(
   anisotropy: number,
-  topHex = '#00CFCB',
-  midHex = '#007C87',
+  topHex = '#00DDD6',
+  midHex = '#008C96',
   bottomHex = '#053A44',
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -95,37 +95,21 @@ export function createToscaGradientTexture(
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  // Smooth dark-to-bright architectural tosca gradient for strong 3D edge separation
-  const grad = ctx.createLinearGradient(0, 0, 512, 256);
-  grad.addColorStop(0, bottomHex);
-  grad.addColorStop(0.45, midHex);
-  grad.addColorStop(1, topHex);
+  // Purely vertical tosca gradient so every perimeter roof fascia beam joins seamlessly at corners
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, topHex);
+  grad.addColorStop(0.18, '#00B8BC');
+  grad.addColorStop(0.55, midHex);
+  grad.addColorStop(1, bottomHex);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Vertical sheen overlay so top bevel catches bright cyan light and underside reads deep
-  const vGrad = ctx.createLinearGradient(0, 0, 0, 256);
-  vGrad.addColorStop(0, 'rgba(102, 255, 247, 0.22)');
-  vGrad.addColorStop(0.28, 'rgba(255, 255, 255, 0.04)');
-  vGrad.addColorStop(0.76, 'rgba(3, 35, 42, 0.24)');
-  vGrad.addColorStop(1, 'rgba(2, 26, 32, 0.50)');
-  ctx.fillStyle = vGrad;
-  ctx.fillRect(0, 0, 512, 256);
+  // Subtle architectural top & bottom bevel lines
+  ctx.fillStyle = 'rgba(124, 255, 247, 0.35)';
+  ctx.fillRect(0, 0, 512, 10);
 
-  // Subtle architectural panel seams
-  ctx.strokeStyle = 'rgba(0, 255, 240, 0.16)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(0, 14);
-  ctx.lineTo(512, 14);
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(2, 28, 34, 0.32)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(0, 242);
-  ctx.lineTo(512, 242);
-  ctx.stroke();
+  ctx.fillStyle = 'rgba(2, 26, 32, 0.45)';
+  ctx.fillRect(0, 244, 512, 12);
 
   return finalizeTexture(canvas, anisotropy, true);
 }
@@ -509,6 +493,165 @@ export function createWaterHeaterScreenTexture(
   ctx.fillStyle = '#10B981';
   ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('ECO READY', 80, 108);
+
+  return finalizeTexture(canvas, anisotropy, true);
+}
+
+export function createQrScannerTerminalTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 256, 384);
+  grad.addColorStop(0, '#032A32');
+  grad.addColorStop(0.55, '#065763');
+  grad.addColorStop(1, '#008C96');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 384);
+
+  // Neon cyan frame
+  ctx.strokeStyle = '#00FFF0';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(8, 8, 240, 368);
+
+  // Header band
+  ctx.fillStyle = '#00EFEA';
+  ctx.fillRect(20, 22, 216, 46);
+  ctx.fillStyle = '#033338';
+  ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('KONFIRMASI DIGITAL', 128, 46);
+  ctx.font = '600 12px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('SCAN QR / BARCODE', 128, 62);
+
+  // Center QR scanner target frame
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(54, 92, 148, 148);
+
+  // Corner scan brackets
+  ctx.strokeStyle = '#00A8B5';
+  ctx.lineWidth = 6;
+  const drawCorner = (x: number, y: number, dx: number, dy: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x + dx * 22, y);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x, y + dy * 22);
+    ctx.stroke();
+  };
+  drawCorner(46, 84, 1, 1);
+  drawCorner(210, 84, -1, 1);
+  drawCorner(46, 248, 1, -1);
+  drawCorner(210, 248, -1, -1);
+
+  // Stylized QR grid
+  ctx.fillStyle = '#043842';
+  ctx.fillRect(68, 106, 34, 34);
+  ctx.fillRect(154, 106, 34, 34);
+  ctx.fillRect(68, 192, 34, 34);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(76, 114, 18, 18);
+  ctx.fillRect(162, 114, 18, 18);
+  ctx.fillRect(76, 200, 18, 18);
+  ctx.fillStyle = '#043842';
+  ctx.fillRect(81, 119, 8, 8);
+  ctx.fillRect(167, 119, 8, 8);
+  ctx.fillRect(81, 205, 8, 8);
+  ctx.fillRect(114, 128, 28, 12);
+  ctx.fillRect(116, 154, 22, 22);
+  ctx.fillRect(152, 156, 32, 14);
+  ctx.fillRect(118, 194, 16, 28);
+  ctx.fillRect(148, 190, 34, 24);
+
+  // Glowing horizontal scan laser line
+  ctx.fillStyle = '#00EFEA';
+  ctx.fillRect(42, 164, 172, 5);
+
+  // Status instruction footer
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Buka Loker & Bilik', 128, 284);
+  ctx.fillStyle = '#C8FFFC';
+  ctx.font = '500 13px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Otomatis terbuka setelah', 128, 306);
+  ctx.fillText('konfirmasi QR valid', 128, 324);
+
+  // Green ready pill
+  ctx.fillStyle = '#10B981';
+  ctx.beginPath();
+  ctx.roundRect(54, 336, 148, 26, 13);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('AUTO-UNLOCK READY', 128, 353);
+
+  return finalizeTexture(canvas, anisotropy, true);
+}
+
+export function createPowerOutletTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  // White faceplate with crisp teal rim
+  ctx.fillStyle = '#F8FAFC';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = '#008C96';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 120, 120);
+
+  // Recessed round EU socket
+  ctx.fillStyle = '#E2E8F0';
+  ctx.beginPath();
+  ctx.arc(64, 64, 38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#64748B';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Twin plug pin holes
+  ctx.fillStyle = '#0F172A';
+  ctx.beginPath();
+  ctx.arc(48, 64, 7, 0, Math.PI * 2);
+  ctx.arc(80, 64, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Grounding clips top/bottom
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(58, 32, 12, 8);
+  ctx.fillRect(58, 88, 12, 8);
+
+  return finalizeTexture(canvas, anisotropy, true);
+}
+
+export function createDoorwayPortalTexture(
+  title: string,
+  accentHex: string,
+  bgStartHex: string,
+  bgEndHex: string,
+  anisotropy: number,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 384, 96);
+  grad.addColorStop(0, bgStartHex);
+  grad.addColorStop(1, bgEndHex);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 384, 96);
+
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 376, 88);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, 192, 49);
 
   return finalizeTexture(canvas, anisotropy, true);
 }

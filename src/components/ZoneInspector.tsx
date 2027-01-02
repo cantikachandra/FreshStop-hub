@@ -143,14 +143,19 @@ export function ZoneInspector({
         )}
 
         {zone.kind === 'locker' && (
-          <div className="col-span-2 flex items-center justify-between rounded-xl bg-slate-100/90 p-3 dark:bg-slate-800/70">
-            <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-              <Lock className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
-              Slot Loker Kosong
-            </span>
-            <span className="font-mono-num text-sm font-bold">
-              {zone.lockerAvailable ?? 24} / {zone.lockerTotal ?? 36}
-            </span>
+          <div className="col-span-2 rounded-xl bg-slate-100/90 p-3 dark:bg-slate-800/70">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                <Lock className="h-4 w-4 text-[#009DA8] dark:text-[#00DDD6]" />
+                Slot Loker Kosong
+              </span>
+              <span className="font-mono-num text-sm font-bold">
+                {zone.lockerAvailable ?? 24} / {zone.lockerTotal ?? 36}
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+              Pindai QR/barcode pada <strong>mesin konfirmasi digital</strong> tepat di sebelah loker untuk membuka loker &amp; pintu bilik secara otomatis.
+            </p>
           </div>
         )}
 
